@@ -113,7 +113,7 @@
             <Border x:Name="HeaderPlate" CornerRadius="5" Opacity="0" BorderThickness="1"
                     Background="{ThemeResource GroupHover}" BorderBrush="{ThemeResource GroupHoverBorder}" />
             <!-- doesnt take the mouse until its being edited, so the group can be dragged by it -->
-            <TextBox x:Name="TitleBox" Style="{StaticResource GroupNameBox}" IsHitTestVisible="False" IsTabStop="False" Margin="2,2,52,2"
+            <TextBox IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" x:Name="TitleBox" Style="{StaticResource GroupNameBox}" IsHitTestVisible="False" IsTabStop="False" Margin="2,2,52,2"
                      KeyDown="TitleBox_KeyDown" LostFocus="TitleBox_LostFocus" />
             <FontIcon x:Name="Gripper" Glyph="&#xE76F;" FontSize="16" Opacity="0"
                       HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0" />

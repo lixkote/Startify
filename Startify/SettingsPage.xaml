@@ -47,7 +47,7 @@
                     </StackPanel>
                 </Expander.Header>
                 <StackPanel Spacing="8">
-                    <TextBox x:Name="HideSearch" TextChanged="HideSearch_TextChanged" />
+                    <TextBox IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" x:Name="HideSearch" TextChanged="HideSearch_TextChanged" />
                     <ScrollViewer MaxHeight="320">
                         <StackPanel x:Name="HideList" />
                     </ScrollViewer>
