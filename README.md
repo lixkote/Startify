@@ -4,7 +4,8 @@ Windows 10 style Start menu for Windows 11, made with C++ and WinUI 3.
 
 ## Install
 
-Get it from [Releases](https://github.com/Lixkote/Startify/releases). Windows 11 x64 only, right click on the menu to open settings
+Get it from [Releases](https://github.com/Lixkote/Startify/releases). 
+Windows 11 x64 only, right click on the menu to open settings
 
 ## Build
 
