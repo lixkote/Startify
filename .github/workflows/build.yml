@@ -6,7 +6,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: build
+  cancel-in-progress: true
 
 jobs:
   installer:
@@ -67,3 +71,17 @@ jobs:
         with:
           name: StartifySetup
           path: Installer/Output/*.exe
+
+      # only a draft, publishing is by hand. leaves it alone once its out
+      - name: Draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = [regex]::Match((Get-Content Installer\setup.iss -Raw), 'MyAppVersion "(.+?)"').Groups[1].Value
+          $exe = (Get-Item Installer\Output\*.exe).FullName
+          $r = gh release list --limit 50 --json tagName,isDraft | ConvertFrom-Json | Where-Object tagName -eq $v
+          if (!$r) { gh release create $v $exe --draft --target main --title $v --notes "Rewritten from scratch in C++ and WinUI 3. No .NET needed anymore." }
+          elseif ($r.isDraft) { gh release upload $v $exe --clobber }
+          else { "$v is already out"; exit 0 }
+          if ($LASTEXITCODE) { exit 1 }

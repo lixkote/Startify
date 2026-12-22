@@ -152,6 +152,7 @@ namespace winrt::Startify::implementation
         const std::pair<const wchar_t*, UIElement> buttons[] =
         {
             { L"ShowSettingsButton", SettingsButton() },
+            { L"ShowControlPanelButton", ControlPanelButton() },
             { L"ShowExplorerButton", ExplorerButton() },
             { L"ShowDocumentsButton", DocumentsButton() },
             { L"ShowDownloadsButton", DownloadsButton() },

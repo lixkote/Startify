@@ -298,9 +298,74 @@ namespace st
         SetForegroundWindow(h);
     }
 
+    // windows search, only when its on the screen
+    static HWND SearchWindow()
+    {
+        for (HWND h = nullptr; (h = FindWindowExW(nullptr, h, L"Windows.UI.Core.CoreWindow", nullptr));)
+        {
+            DWORD cloaked = 0, pid = 0;
+            DwmGetWindowAttribute(h, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
+            if (!IsWindowVisible(h) || cloaked) continue;
+            GetWindowThreadProcessId(h, &pid);
+            HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+            if (!p) continue;
+            wchar_t name[MAX_PATH]{};
+            DWORD n = MAX_PATH;
+            QueryFullProcessImageNameW(p, 0, name, &n);
+            CloseHandle(p);
+            std::wstring exe = std::filesystem::path(name).filename();
+            if (Same(exe, L"SearchHost.exe") || Same(exe, L"SearchApp.exe")) return h;
+        }
+        return nullptr;
+    }
+
+    static void Tap(std::vector<WORD> const& keys)
+    {
+        std::vector<INPUT> all;
+        auto add = [&](WORD vk, DWORD up)
+        {
+            INPUT i{ INPUT_KEYBOARD };
+            i.ki.wVk = vk;
+            i.ki.dwFlags = up | (vk == VK_LWIN ? KEYEVENTF_EXTENDEDKEY : 0);
+            all.push_back(i);
+        };
+        for (WORD k : keys) add(k, 0);
+        for (auto k = keys.rbegin(); k != keys.rend(); k++) add(*k, KEYEVENTF_KEYUP);
+        SendInput((UINT)all.size(), all.data(), sizeof(INPUT));
+    }
+
+    // search sits above every normal window, so it has to go before we come. the real menu gets this for free
+    bool Host::DismissSearch(HMONITOR where)
+    {
+        if (searchStuck || state != State::Hidden || !SearchWindow()) return false;
+        waiting = true;
+        std::thread([this, where]
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                HWND s = SearchWindow();
+                if (!s) break;
+                // esc when it has the focus, win+s hides it when it doesnt
+                if (!i && GetForegroundWindow() == s) Tap({ VK_ESCAPE });
+                else Tap({ VK_LWIN, 'S' });
+                for (int ms = 0; ms < 400 && SearchWindow(); ms += 20) Sleep(20);
+            }
+            bool gone = !SearchWindow();
+            if (!gone) Log(L"search didnt want to go");
+            ui.TryEnqueue([this, where, gone]
+            {
+                waiting = false;
+                searchStuck = !gone;
+                Open(where);
+                searchStuck = false;
+            });
+        }).detach();
+        return true;
+    }
+
     void Host::Open(HMONITOR where)
     {
-        if (!ready) return;
+        if (!ready || waiting || DismissSearch(where)) return;
         monitor = where;
         run++;
         state = State::Opening;

@@ -175,6 +175,9 @@
                         <Button x:Name="ExplorerButton" Tag="explorer.exe" Style="{StaticResource RailButton}" Click="Place_Click">
                             <StackPanel Orientation="Horizontal"><FontIcon Glyph="&#xEC50;" FontSize="16" Width="48" /><TextBlock Text="File Explorer" Style="{StaticResource RailText}" /></StackPanel>
                         </Button>
+                        <Button x:Name="ControlPanelButton" Tag="control.exe" Style="{StaticResource RailButton}" Click="Place_Click">
+                            <StackPanel Orientation="Horizontal"><FontIcon Glyph="&#xE90F;" FontSize="16" Width="48" /><TextBlock Text="Control Panel" Style="{StaticResource RailText}" /></StackPanel>
+                        </Button>
                         <Button x:Name="SettingsButton" Tag="ms-settings:" Style="{StaticResource RailButton}" Click="Place_Click">
                             <StackPanel Orientation="Horizontal"><FontIcon Glyph="&#xE713;" FontSize="16" Width="48" /><TextBlock Text="Settings" Style="{StaticResource RailText}" /></StackPanel>
                         </Button>

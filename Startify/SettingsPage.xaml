@@ -97,6 +97,7 @@
 
             <TextBlock Text="Left bar" Style="{StaticResource Section}" />
             <Grid Style="{StaticResource Card}"><TextBlock Text="Settings" Style="{StaticResource Label}" /><ToggleSwitch Tag="ShowSettingsButton" /></Grid>
+            <Grid Style="{StaticResource Card}"><TextBlock Text="Control Panel" Style="{StaticResource Label}" /><ToggleSwitch Tag="ShowControlPanelButton" /></Grid>
             <Grid Style="{StaticResource Card}"><TextBlock Text="File Explorer" Style="{StaticResource Label}" /><ToggleSwitch Tag="ShowExplorerButton" /></Grid>
             <Grid Style="{StaticResource Card}"><TextBlock Text="Documents" Style="{StaticResource Label}" /><ToggleSwitch Tag="ShowDocumentsButton" /></Grid>
             <Grid Style="{StaticResource Card}"><TextBlock Text="Downloads" Style="{StaticResource Label}" /><ToggleSwitch Tag="ShowDownloadsButton" /></Grid>

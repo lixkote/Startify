@@ -43,6 +43,8 @@ namespace st
 
         void ShellToggle(bool keyboard);
         void Open(HMONITOR where);
+        bool DismissSearch(HMONITOR where);
+        bool waiting = false, searchStuck = false;
         void HideNow();
         void Deactivated();
         void LostFocus();
