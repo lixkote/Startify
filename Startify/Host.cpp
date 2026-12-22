@@ -548,32 +548,115 @@ namespace st
         catch (...) { LogError(L"package catalog"); }
     }
 
-    // typing in the menu ends up in windows search, same as win+s and then the letter
+    // typing in the menu ends up in windows search. search needs a moment to show up, so till then
+    // everything typed waits here and goes in the right order, otherwise control becomes ontcrol
+    static std::mutex typedLock;
+    static std::wstring typed;
+    static bool handing = false;
+    static std::vector<KBDLLHOOKSTRUCT> heldBack;   // only the handoff thread touches it
+
+    static LRESULT CALLBACK HoldKeys(int code, WPARAM w, LPARAM l)
+    {
+        auto& k = *(KBDLLHOOKSTRUCT*)l;
+        if (code != HC_ACTION || (k.flags & LLKHF_INJECTED)) return CallNextHookEx(nullptr, code, w, l);
+        // altgr brings a fake ctrl with it, windows makes a new one by itself
+        if (!(k.vkCode == VK_LCONTROL && (k.scanCode & 0x200))) heldBack.push_back(k);
+        return 1;
+    }
+
+    static void Pump(DWORD ms)
+    {
+        ULONGLONG end = GetTickCount64() + ms;
+        for (ULONGLONG now; (now = GetTickCount64()) < end;)
+        {
+            MsgWaitForMultipleObjects(0, nullptr, FALSE, (DWORD)(end - now), QS_ALLINPUT);
+            MSG m;
+            while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
+        }
+    }
+
+    static INPUT KeyInput(WORD vk, WORD scan, DWORD flags)
+    {
+        INPUT i{ INPUT_KEYBOARD };
+        i.ki.wVk = vk;
+        i.ki.wScan = scan;
+        i.ki.dwFlags = flags;
+        return i;
+    }
+
+    static void SendAll(std::vector<INPUT>& all)
+    {
+        if (!all.empty()) SendInput((UINT)all.size(), all.data(), sizeof(INPUT));
+        all.clear();
+    }
+
+    static void HandOver(HANDLE hooked)
+    {
+        heldBack.clear();
+        HHOOK hook = SetWindowsHookExW(WH_KEYBOARD_LL, HoldKeys, GetModuleHandleW(nullptr), 0);
+        if (!hook) Log(L"cant hold the keys back");
+        SetEvent(hooked);
+
+        // win+shift+s is the snipping tool, so let go of shift and altgr for a moment
+        std::vector<WORD> mods;
+        for (WORD vk : { VK_LSHIFT, VK_RSHIFT, VK_RMENU }) if (GetAsyncKeyState(vk) & 0x8000) mods.push_back(vk);
+        auto extended = [](WORD vk) -> DWORD { return vk == VK_RMENU || vk == VK_RSHIFT ? KEYEVENTF_EXTENDEDKEY : 0; };
+        std::vector<INPUT> all;
+        for (WORD vk : mods) all.push_back(KeyInput(vk, 0, extended(vk) | KEYEVENTF_KEYUP));
+        all.push_back(KeyInput('S', 0, KEYEVENTF_KEYUP));
+        SendAll(all);
+        Tap({ VK_LWIN, 'S' });
+
+        bool there = false;
+        for (int ms = 0; ms < 2000 && !there; ms += 15)
+        {
+            Pump(15);
+            HWND s = SearchWindow();
+            there = s && GetForegroundWindow() == s;
+        }
+        // its box takes the focus a bit after the window
+        if (there) Pump(150);
+        else Log(L"search didnt show up");
+
+        for (bool first = true;; first = false)
+        {
+            std::wstring text;
+            {
+                std::lock_guard lock(typedLock);
+                text.swap(typed);
+                if (!there || (!first && text.empty() && heldBack.empty()))
+                {
+                    if (hook) UnhookWindowsHookEx(hook);
+                    handing = false;
+                    return;
+                }
+            }
+            for (wchar_t c : text)
+                for (DWORD up : { 0ul, (DWORD)KEYEVENTF_KEYUP }) all.push_back(KeyInput(0, c, KEYEVENTF_UNICODE | up));
+            if (first) for (WORD vk : mods) all.push_back(KeyInput(vk, 0, extended(vk)));
+            for (auto& k : heldBack)
+                all.push_back(KeyInput((WORD)k.vkCode, (WORD)k.scanCode, (k.flags & LLKHF_EXTENDED ? KEYEVENTF_EXTENDEDKEY : 0) | (k.flags & LLKHF_UP ? KEYEVENTF_KEYUP : 0)));
+            heldBack.clear();
+            SendAll(all);
+            Pump(20);
+        }
+    }
+
     void Host::Search(wchar_t c)
     {
-        Close(true);
-        std::thread([c]
         {
-            auto key = [](WORD vk, bool up)
-            {
-                INPUT i{ INPUT_KEYBOARD };
-                i.ki.wVk = vk;
-                i.ki.dwFlags = (up ? KEYEVENTF_KEYUP : 0) | (vk == VK_LWIN ? KEYEVENTF_EXTENDEDKEY : 0);
-                SendInput(1, &i, sizeof(i));
-            };
-            key(VK_LWIN, false);
-            key('S', false);
-            key('S', true);
-            key(VK_LWIN, true);
-            Sleep(350);
-            for (DWORD up : { 0ul, (DWORD)KEYEVENTF_KEYUP })
-            {
-                INPUT i{ INPUT_KEYBOARD };
-                i.ki.wScan = c;
-                i.ki.dwFlags = KEYEVENTF_UNICODE | up;
-                SendInput(1, &i, sizeof(i));
-            }
-        }).detach();
+            std::lock_guard lock(typedLock);
+            typed += c;
+            if (handing) return;
+            handing = true;
+        }
+        winrt::handle hooked{ CreateEventW(nullptr, TRUE, FALSE, nullptr) };
+        HANDLE copy = nullptr;
+        DuplicateHandle(GetCurrentProcess(), hooked.get(), GetCurrentProcess(), &copy, 0, FALSE, DUPLICATE_SAME_ACCESS);
+        std::thread([copy] { HandOver(copy); CloseHandle(copy); }).detach();
+        // hide only when the keys are held, otherwise the next letter lands in the window under us
+        WaitForSingleObject(hooked.get(), 200);
+        Close(true);
     }
 
     // ---- the rest
