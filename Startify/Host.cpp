@@ -339,7 +339,7 @@ namespace st
     {
         if (searchStuck || state != State::Hidden || !SearchWindow()) return false;
         waiting = true;
-        std::thread([this, where, search = SearchWindow()]
+        std::thread([this, where]
         {
             for (int i = 0; i < 2; i++)
             {
@@ -351,15 +351,11 @@ namespace st
                 for (int ms = 0; ms < 400 && SearchWindow(); ms += 20) Sleep(20);
             }
             bool gone = !SearchWindow();
-            // it hides first and hands the focus to the window under it a bit later
-            for (int ms = 0; gone && ms < 200 && (!GetForegroundWindow() || GetForegroundWindow() == search); ms += 20) Sleep(20);
-            Sleep(40);
             if (!gone) Log(L"search didnt want to go");
             ui.TryEnqueue([this, where, gone]
             {
                 waiting = false;
                 searchStuck = !gone;
-                holdUntil = GetTickCount64() + 600;
                 Open(where);
                 searchStuck = false;
             });
@@ -417,12 +413,6 @@ namespace st
             HWND active = GetForegroundWindow();
             // nobody has it for a moment while it goes from one window to another
             if (!active || Ours(active)) return;
-            if (GetTickCount64() < holdUntil)
-            {
-                Log(L"focus went to " + ClassOf(active) + L" after search, taking it back");
-                SetForegroundWindow(hwnd);
-                return;
-            }
             LostFocus();
         });
     }
