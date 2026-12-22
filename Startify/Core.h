@@ -11,6 +11,8 @@ namespace st
         std::wstring Text(std::wstring_view key) const;
         bool Flag(std::wstring_view key) const;
         double Number(std::wstring_view key) const;
+        // ids split with |, nothing in windows can have that in a name
+        std::set<std::wstring> Hidden() const;
         void Set(std::vector<std::pair<std::wstring, std::wstring>> const& changes);
         void Load();
 

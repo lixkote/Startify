@@ -497,7 +497,20 @@ namespace winrt::Startify::implementation
         if (apps.empty()) return;
         auto& c = st::Config::Get();
         std::vector<Object> list;
-        std::vector<st::AppPtr> flat;
+        std::vector<st::AppPtr> flat, apps = this->apps;
+        if (auto hidden = c.Hidden(); !hidden.empty())
+        {
+            auto gone = [&](st::AppPtr const& a) { return hidden.contains(st::Lower(a->Id())); };
+            std::erase_if(apps, gone);
+            for (auto& a : apps)
+            {
+                if (!a->folder || std::none_of(a->children.begin(), a->children.end(), gone)) continue;
+                // the settings still need the full one
+                a = std::make_shared<st::App>(*a);
+                std::erase_if(a->children, gone);
+            }
+            std::erase_if(apps, [](st::AppPtr const& a) { return a->folder && a->children.empty(); });
+        }
         for (auto& a : apps)
         {
             if (!a->folder) flat.push_back(a);

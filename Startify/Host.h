@@ -5,6 +5,8 @@ namespace winrt::Startify::implementation { struct StartMenu; }
 
 namespace st
 {
+    struct App;
+
     // the window, explorer hook, monitors, open and close
     class Host
     {
@@ -18,6 +20,7 @@ namespace st
         void SettingsChanged();
         void OpenSettings();
         bool AddGif(std::wstring const& file);
+        std::vector<std::shared_ptr<App>> Apps();
         void Exit();
         void Search(wchar_t c);
         bool keepOpen = false;

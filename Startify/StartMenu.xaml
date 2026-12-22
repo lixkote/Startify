@@ -11,26 +11,26 @@
         <!-- text is 12 like in w10, anything bigger looks squished in 36 rows -->
         <DataTemplate x:Key="HeaderRow" x:DataType="local:AppItem">
             <Grid Height="36">
-                <TextBlock Text="{x:Bind Title}" FontSize="12" FontFamily="Segoe UI Variable Small" Margin="12,5,0,0" VerticalAlignment="Center" />
+                <TextBlock Text="{x:Bind Title}" FontSize="12" FontFamily="Segoe UI Variable Small" Margin="12,6,0,0" VerticalAlignment="Center" />
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="PlainRow" x:DataType="local:AppItem">
             <Grid Height="36">
                 <Image Source="{x:Bind Icon, Mode=OneWay}" Width="24" Height="24" Margin="4,0,0,0" HorizontalAlignment="Left" />
-                <TextBlock Text="{x:Bind Title}" FontSize="12" FontFamily="Segoe UI Variable Small" Margin="36,0,8,2" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{x:Bind Title}" FontSize="12" FontFamily="Segoe UI Variable Small" Margin="36,2,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="FolderRow" x:DataType="local:AppItem">
             <Grid Height="36">
                 <Image Source="{x:Bind Icon, Mode=OneWay}" Width="24" Height="24" Margin="4,0,0,0" HorizontalAlignment="Left" />
-                <TextBlock Text="{x:Bind Title}" FontSize="12" FontFamily="Segoe UI Variable Small" Margin="36,0,36,2" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{x:Bind Title}" FontSize="12" FontFamily="Segoe UI Variable Small" Margin="36,2,36,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 <FontIcon Glyph="{x:Bind Chevron, Mode=OneWay}" FontSize="10" Width="12" Margin="0,0,20,0" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="ChildRow" x:DataType="local:AppItem">
             <Grid Height="36">
                 <Image Source="{x:Bind Icon, Mode=OneWay}" Width="24" Height="24" Margin="12,0,0,0" HorizontalAlignment="Left" />
-                <TextBlock Text="{x:Bind Title}" FontSize="12" FontFamily="Segoe UI Variable Small" Margin="44,0,8,2" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{x:Bind Title}" FontSize="12" FontFamily="Segoe UI Variable Small" Margin="44,2,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </Grid>
         </DataTemplate>
         <local:AppTemplateSelector x:Key="RowSelector"

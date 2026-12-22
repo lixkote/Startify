@@ -39,6 +39,7 @@ namespace winrt::Startify::implementation
         void Unpin(st::TilePtr const& t);
         void UnpinGroup(st::GroupPtr const& g);
         bool AddGif(std::wstring const& file);
+        std::vector<st::AppPtr> const& Apps() const { return apps; }
         void TilesChanged();
         void DragPressed(mux::FrameworkElement const& what, st::TilePtr const& t, st::GroupPtr const& g, mux::Input::PointerRoutedEventArgs const& e);
         void DragMoved(mux::Input::PointerRoutedEventArgs const& e);

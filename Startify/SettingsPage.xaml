@@ -39,6 +39,20 @@
             <Grid Style="{StaticResource Card}"><TextBlock Text="Show more tiles in a column" Style="{StaticResource Label}" /><ToggleSwitch Tag="MoreTiles" /></Grid>
             <Grid Style="{StaticResource Card}"><TextBlock Text="Show recently added apps" Style="{StaticResource Label}" /><ToggleSwitch Tag="ShowRecentlyAdded" /></Grid>
             <Grid Style="{StaticResource Card}"><TextBlock Text="Show most used apps" Style="{StaticResource Label}" /><ToggleSwitch Tag="ShowMostUsed" /></Grid>
+            <Expander x:Name="HideCard" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Expanding="HideCard_Expanding">
+                <Expander.Header>
+                    <StackPanel x:Name="HideHeader" Margin="0,10">
+                        <TextBlock Text="Hide apps from the list" />
+                        <TextBlock Text="Tick the ones you don't want to see" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </Expander.Header>
+                <StackPanel Spacing="8">
+                    <TextBox x:Name="HideSearch" TextChanged="HideSearch_TextChanged" />
+                    <ScrollViewer MaxHeight="320">
+                        <StackPanel x:Name="HideList" />
+                    </ScrollViewer>
+                </StackPanel>
+            </Expander>
             <Grid Style="{StaticResource Card}"><TextBlock Text="Stick the menu to the taskbar" Style="{StaticResource Label}" /><ToggleSwitch Tag="DockedDesign" /></Grid>
             <Grid Style="{StaticResource Card}"><TextBlock Text="Animations" Style="{StaticResource Label}" /><ToggleSwitch Tag="Animations" /></Grid>
 

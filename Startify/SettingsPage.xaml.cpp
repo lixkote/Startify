@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Core.h"
 #include "Host.h"
+#include "Model.h"
 #include "SettingsPage.xaml.h"
 #if __has_include("SettingsPage.g.cpp")
 #include "SettingsPage.g.cpp"
@@ -26,6 +27,45 @@ namespace winrt::Startify::implementation
         st::Host::Get().SettingsChanged();
     }
 
+    void SettingsPage::HideCard_Expanding(Controls::Expander const&, Controls::ExpanderExpandingEventArgs const&)
+    {
+        HideSearch().Text(L"");
+        HideList().Children().Clear();
+        auto hidden = Config::Get().Hidden();
+        auto add = [&](st::AppPtr const& a, bool inside)
+        {
+            Controls::CheckBox b;
+            std::wstring id = st::Lower(a->Id());
+            b.Content(box_value(hstring(a->title)));
+            b.Tag(box_value(hstring(st::Lower(a->title))));
+            b.Margin({ inside ? 28.0 : 0.0, 0, 0, 0 });
+            b.IsChecked(hidden.contains(id));
+            b.Click([id](Object const& s, auto&&)
+            {
+                // read it fresh, ids of uninstalled apps can stay there
+                auto now = Config::Get().Hidden();
+                if (s.as<Controls::CheckBox>().IsChecked().Value()) now.insert(id);
+                else now.erase(id);
+                std::wstring all;
+                for (auto& i : now) all += (all.empty() ? L"" : L"|") + i;
+                Save(L"HiddenApps", all);
+            });
+            HideList().Children().Append(b);
+        };
+        for (auto& a : st::Host::Get().Apps())
+        {
+            add(a, false);
+            for (auto& c : a->children) add(c, true);
+        }
+    }
+
+    void SettingsPage::HideSearch_TextChanged(Object const&, Controls::TextChangedEventArgs const&)
+    {
+        std::wstring what = st::Lower(HideSearch().Text());
+        for (auto const& c : HideList().Children())
+            c.Visibility(std::wstring_view(unbox_value<hstring>(c.as<FrameworkElement>().Tag())).find(what) != std::wstring_view::npos ? Visibility::Visible : Visibility::Collapsed);
+    }
+
     void SettingsPage::AddGif_Click(Object const&, RoutedEventArgs const&)
     {
         com_ptr<IFileOpenDialog> d;
@@ -45,6 +85,8 @@ namespace winrt::Startify::implementation
     {
         SettingsPageT::InitializeComponent();
         st::TranslateTree(Cards());
+        st::TranslateTree(HideHeader());
+        HideSearch().PlaceholderText(st::Tr(L"Search"));
         GifButton().Content(box_value(st::Tr(L"Add GIF or picture")));
         // every switch has its key in Tag
         for (auto const& card : Cards().Children())

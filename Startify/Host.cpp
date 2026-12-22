@@ -520,6 +520,8 @@ namespace st
         Place();
     }
 
+    std::vector<AppPtr> Host::Apps() { return menu ? menu->Apps() : std::vector<AppPtr>{}; }
+
     bool Host::AddGif(std::wstring const& file)
     {
         if (!menu || !menu->AddGif(file)) return false;

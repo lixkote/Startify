@@ -163,6 +163,14 @@ namespace st
         return {};
     }
 
+    std::set<std::wstring> Config::Hidden() const
+    {
+        std::set<std::wstring> r;
+        std::wstringstream in(Text(L"HiddenApps"));
+        for (std::wstring id; std::getline(in, id, L'|');) if (!id.empty()) r.insert(Lower(id));
+        return r;
+    }
+
     bool Config::Flag(std::wstring_view key) const { return Same(Text(key), L"true"); }
     double Config::Number(std::wstring_view key) const { return _wtof(Text(key).c_str()); }
 
@@ -307,6 +315,9 @@ namespace st
             { L"Show app list", L"Pokazuj listę aplikacji" },
             { L"Show more tiles in a column", L"Więcej kafelków w kolumnie" },
             { L"Show recently added apps", L"Pokazuj ostatnio dodane aplikacje" },
+            { L"Hide apps from the list", L"Ukryj aplikacje na liście" },
+            { L"Tick the ones you don't want to see", L"Zaznacz te, których nie chcesz widzieć" },
+            { L"Search", L"Szukaj" },
             { L"Show most used apps", L"Pokazuj najczęściej używane aplikacje" },
             { L"Stick the menu to the taskbar", L"Przyklej menu do paska zadań" },
             { L"Animations", L"Animacje" },
