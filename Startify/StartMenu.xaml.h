@@ -1,0 +1,148 @@
+#pragma once
+#include "StartMenu.g.h"
+#include "AppItem.h"
+#include "Apps.h"
+#include "Core.h"
+#include "Host.h"
+#include "Panels.h"
+#include "Surface.h"
+#include "TileControl.xaml.h"
+#include "TileGroupControl.xaml.h"
+
+namespace winrt::Startify::implementation
+{
+    struct StartMenu : StartMenuT<StartMenu>
+    {
+        static StartMenu* Current() { return current; }
+
+        void InitializeComponent();
+        ~StartMenu() { current = nullptr; }
+
+        // ---- for the host
+        struct Area { double left, top, right, bottom; };
+        std::function<void()> resizeStarted, resizeFinished;
+        Area Layout(double hostWidth, double hostHeight);
+        void ApplyLook(st::Look const& l);
+        void ApplySettings();
+        void AnimateOpen();
+        void AnimateClose(std::function<void()> done);
+        void Opened();
+        void Closed();
+        void ReloadApps();
+        bool Resizing() const { return resizing; }
+
+        // ---- for tiles
+        void Launch(std::wstring const& path, std::wstring const& aumid, bool admin);
+        void ShowLocation(std::wstring const& path);
+        void OpenPlace(std::wstring const& target);
+        void Uninstall(std::wstring const& name, std::wstring const& family, mux::FrameworkElement const& at);
+        void Unpin(st::TilePtr const& t);
+        void UnpinGroup(st::GroupPtr const& g);
+        bool AddGif(std::wstring const& file);
+        void TilesChanged();
+        void DragPressed(mux::FrameworkElement const& what, st::TilePtr const& t, st::GroupPtr const& g, mux::Input::PointerRoutedEventArgs const& e);
+        void DragMoved(mux::Input::PointerRoutedEventArgs const& e);
+        void DragReleased(mux::Input::PointerRoutedEventArgs const& e);
+        void DragLost();
+        bool Dragging() const { return dragging; }
+        std::vector<TileControl*> AllTiles() const
+        {
+            std::vector<TileControl*> all;
+            for (auto& [k, c] : tiles) all.push_back(c.get());
+            return all;
+        }
+
+        // ---- xaml
+        void AppList_ItemClick(Object const&, mux::Controls::ItemClickEventArgs const&);
+        void AppList_ContextRequested(mux::UIElement const&, mux::Input::ContextRequestedEventArgs const&);
+        void AppList_DragItemsStarting(Object const&, mux::Controls::DragItemsStartingEventArgs const&);
+        void AppList_DragItemsCompleted(mux::Controls::ListViewBase const&, mux::Controls::DragItemsCompletedEventArgs const&);
+        void LetterArea_Tapped(Object const&, mux::Input::TappedRoutedEventArgs const&);
+        void TilesArea_DragOver(Object const&, mux::DragEventArgs const&);
+        void TilesArea_Drop(Object const&, mux::DragEventArgs const&);
+        void Hamburger_Click(Object const&, mux::RoutedEventArgs const&);
+        void Place_Click(Object const&, mux::RoutedEventArgs const&);
+        void Pin_Click(Object const&, mux::RoutedEventArgs const&);
+        void Admin_Click(Object const&, mux::RoutedEventArgs const&);
+        void Location_Click(Object const&, mux::RoutedEventArgs const&);
+        void Uninstall_Click(Object const&, mux::RoutedEventArgs const&);
+        void OpenSettings_Click(Object const&, mux::RoutedEventArgs const&);
+        void Exit_Click(Object const&, mux::RoutedEventArgs const&);
+        void Account_Click(Object const&, mux::RoutedEventArgs const&);
+        void Lock_Click(Object const&, mux::RoutedEventArgs const&);
+        void SignOut_Click(Object const&, mux::RoutedEventArgs const&);
+        void Sleep_Click(Object const&, mux::RoutedEventArgs const&);
+        void Hibernate_Click(Object const&, mux::RoutedEventArgs const&);
+        void Shutdown_Click(Object const&, mux::RoutedEventArgs const&);
+        void Restart_Click(Object const&, mux::RoutedEventArgs const&);
+
+    private:
+        inline static StartMenu* current = nullptr;
+
+        // size
+        double hostW = 1280, hostH = 720, height = 640;
+        int columns = 1;
+        bool docked = false, showList = true, showTiles = true, resizing = false, resizeDirty = false;
+        winrt::event_token resizeFrame{};
+        st::Look look;
+        com_ptr<st::MenuAcrylic> acrylic;
+        double TilesLeft() const { return showList ? 324 : 60; }
+        bool TilesVisible() const;
+        double WidthWith(int cols) const;
+        void HookGrip(mux::Controls::Border const& grip, bool x, bool y);
+
+        // apps
+        std::vector<st::AppPtr> apps;
+        st::Usage usage;
+        bool loading = false, reloadAgain = false, appsStale = false;
+        wf::Collections::IObservableVector<Object> rows{ nullptr };
+        std::map<std::wstring, Startify::AppItem> headers;
+        mux::FrameworkElement pickedRow{ nullptr };
+        st::AppPtr picked;          // context menu or drag
+        void BuildRows();
+        Startify::AppItem Row(int kind, st::AppPtr const& app, std::wstring const& title);
+        void ToggleFolder(com_ptr<AppItem> const& item);
+        void ShowLetters(bool on);
+        void Zoom(bool letters);
+        int zoomRun = 0;
+
+        // tiles
+        st::TileStore store;
+        com_ptr<st::GroupsPanel> board;
+        std::shared_ptr<st::Surface> surface;
+        std::vector<com_ptr<TileGroupControl>> groups;
+        std::map<st::Tile*, com_ptr<TileControl>> tiles;
+        void RebuildTiles();
+        void RefreshLive();
+        bool liveBusy = false;
+        mux::DispatcherTimer liveTimer;
+
+        // dragging, by hand so the rest can move out of the way
+        mux::FrameworkElement dragged{ nullptr };
+        st::TilePtr dragTile;
+        st::GroupPtr dragGroup;
+        wf::Point dragStart{}, dragPointer{};     // start on the board, pointer in the visible part
+        int dropAt = -1;
+        mux::DispatcherTimer dragTimer;
+        void DragUpdate();
+        void DragScroll();
+        bool dragging = false, draggingApp = false;
+        TileGroupControl* ControlOf(st::GroupPtr const& g);
+        TileGroupControl* GroupAt(wf::Point p, TileGroupControl* skip);
+        int IndexIn(TileGroupControl* g, wf::Point p, int skip);
+        void Raise(int z);
+        void CancelDrag();
+
+        void OpenRail(bool on);
+        void FoldRail();
+        bool railOpen = false;
+        mux::Media::Animation::Storyboard slide{ nullptr }, railAnimation{ nullptr };
+        void Slide(double from, double to, bool out, std::function<void()> done);
+        void LoadUser();
+    };
+}
+
+namespace winrt::Startify::factory_implementation
+{
+    struct StartMenu : StartMenuT<StartMenu, implementation::StartMenu> {};
+}

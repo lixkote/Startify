@@ -1,0 +1,69 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Build
+        shell: pwsh
+        run: |
+          msbuild Startify\Startify.vcxproj -t:Restore -p:Configuration=Release -p:Platform=x64 -v:m
+          if ($LASTEXITCODE) { exit 1 }
+          msbuild Startify.sln -p:Configuration=Release -p:Platform=x64 -v:m
+          if ($LASTEXITCODE) { exit 1 }
+
+      # clean windows doesnt have the vc redist and this machine does, so look at the files
+      - name: Dependencies
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $dumpbin = (Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe")[-1].FullName
+          $bad = Get-ChildItem bin\Startify -Recurse -Include *.exe, *.dll | Where-Object { (& $dumpbin /nologo /dependents $_.FullName) -match '^\s+(MSVCP|VCRUNTIME)\d' }
+          $bad | ForEach-Object { "needs the redist: $($_.Name)" }
+          if ($bad.Name -match '^Startify') { throw 'startify itself needs it' }
+
+      - name: Installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc Installer\setup.iss
+          if ($LASTEXITCODE) { exit 1 }
+
+      # install it, see if it gets up, remove it
+      - name: Try it
+        shell: pwsh
+        run: |
+          $setup = (Get-Item Installer\Output\*.exe).FullName
+          $app = "$env:ProgramFiles\Startify"
+          $p = Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if ($p.ExitCode) { throw "setup said $($p.ExitCode)" }
+          foreach ($f in 'Startify.exe', 'Startify.pri', 'StartifyHook.dll', 'StartifyButton.dll', 'Folder.png', 'Microsoft.ui.xaml.dll') { if (!(Test-Path "$app\$f")) { throw "no $f" } }
+          Start-Process "$app\Startify.exe" '--background'
+          Start-Sleep 25
+          $logs = "$app\startify.log", "$env:LOCALAPPDATA\Startify\startify.log" | Where-Object { Test-Path $_ }
+          $logs | ForEach-Object { Get-Content $_ }
+          if (!$logs -or !(Select-String -Path $logs -Pattern 'ready' -Quiet)) {
+            Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2 } -MaxEvents 5 -ErrorAction SilentlyContinue | Format-List Message
+            throw 'didnt start'
+          }
+          Start-Process (Get-Item "$app\unins*.exe").FullName '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
+          Start-Sleep 5
+          if (Get-Process Startify -ErrorAction SilentlyContinue) { throw 'still running' }
+          if (Test-Path "$app\Startify.exe") { throw 'still there' }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StartifySetup
+          path: Installer/Output/*.exe

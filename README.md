@@ -1,29 +1,25 @@
-<p align="left">
-    <img src="https://raw.githubusercontent.com/Lixkote/Startify/master/logonew.png">
-</p>
+<p align="left"><img src="logonew.png"></p>
 
-**Work in progress recreation of the Windows 10's start menu for all Windows 11 builds.**
+Windows 10 style Start menu for Windows 11. Native C++/WinRT and WinUI 3, opens right where the stock menu would.
 
-## How to launch - notes
+App list with folders, named tile groups, live tiles, a bunch of tile hover effects and GIF tiles, because why not.
 
-1. Remember that Startify Requires the following runtime to start:
-[.NET Core 3.1 Runtime x64](https://dotnet.microsoft.com/en-us/download/dotnet/thank-you/runtime-desktop-3.1.32-windows-x64-installer)
+## Install
 
-2. ![fix](https://github.com/Lixkote/Startify/blob/main/tempfix.png)
+Grab the installer from [Releases](https://github.com/Lixkote/Startify/releases). Needs Windows 11 x64, nothing else.
 
-3. If you are using MicaForEveryone, please configure it as you see on the image below
-![image](https://github.com/user-attachments/assets/baed28f2-12fb-49bf-9f2b-7741c41b7943)
+## Use
 
+- Right click the menu for settings, they're in Control Panel too
+- `Startify.exe --settings` opens settings, `--exit` quits, `--background` starts without showing the menu
+- Settings and tiles are in `%USERPROFILE%\Startify`
 
-Supported operating systems and configurations:
-- Windows 11 without any enchancement apps aside ExplorerPatcher
+## Build
 
-**Unsupported, do not report bugs**:
-- Windows 11 with StartAllBack
-- Windows 10 any build
+Visual Studio 2026 with C++ WinUI app development tools. Open `Startify.sln`, pick Release x64, build. The app lands in `bin\Startify`.
 
-Screenshots / Previews:
+For the installer build the solution first, then compile `Installer\setup.iss` with Inno Setup 6.3+. GitHub Actions does the same on every push.
 
-![Startify Screenshot](https://github.com/Lixkote/Startify/blob/main/Previews/tiles2.png)
-![Startify Screenshot](https://github.com/Lixkote/Startify/blob/main/Previews/notiles2.png)
- 
+The old C# version (0.3 and earlier) is in the [old](https://github.com/Lixkote/Startify/tree/old) branch.
+
+The Start button hook uses [MinHook](https://github.com/TsudaKageyu/minhook).

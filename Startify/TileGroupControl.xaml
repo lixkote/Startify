@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Startify.TileGroupControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <UserControl.Resources>
+        <Style x:Key="GroupNameClear" TargetType="Button">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="Plate" Margin="0,4,4,4" CornerRadius="3" Background="{ThemeResource TextControlButtonBackground}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters><Setter Target="Plate.Background" Value="{ThemeResource TextControlButtonBackgroundPointerOver}" /></VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters><Setter Target="Plate.Background" Value="{ThemeResource TextControlButtonBackgroundPressed}" /></VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <FontIcon Glyph="&#xE711;" FontSize="12" Foreground="{ThemeResource TextControlButtonForeground}" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="GroupNameBox" TargetType="TextBox">
+            <Setter Property="Foreground" Value="{ThemeResource TextControlForeground}" />
+            <Setter Property="SelectionHighlightColor" Value="{ThemeResource TextControlSelectionHighlightColor}" />
+            <Setter Property="FontFamily" Value="Segoe UI Variable Text Semibold" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="BorderThickness" Value="1" />
+            <!-- nothing may stick out of the board, the hover effects take a picture of it and it would be shifted -->
+            <Setter Property="Padding" Value="0,5,6,6" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal">
+                                        <Storyboard><DoubleAnimation Storyboard.TargetName="TextMove" Storyboard.TargetProperty="X" To="-5" Duration="0:0:0.1" /></Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled" />
+                                    <VisualState x:Name="PointerOver">
+                                        <Storyboard><DoubleAnimation Storyboard.TargetName="TextMove" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.1" /></Storyboard>
+                                        <VisualState.Setters>
+                                            <Setter Target="BorderElement.Background" Value="{ThemeResource TextControlBackgroundPointerOver}" />
+                                            <Setter Target="BorderElement.BorderBrush" Value="{ThemeResource TextControlBorderBrushPointerOver}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Focused">
+                                        <Storyboard><DoubleAnimation Storyboard.TargetName="TextMove" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.1" /></Storyboard>
+                                        <VisualState.Setters>
+                                            <Setter Target="BorderElement.Background" Value="{ThemeResource TextControlBackgroundFocused}" />
+                                            <Setter Target="BorderElement.BorderBrush" Value="{ThemeResource TextControlBorderBrushFocused}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                                <VisualStateGroup x:Name="ButtonStates">
+                                    <VisualState x:Name="ButtonVisible">
+                                        <VisualState.Setters><Setter Target="DeleteButton.Visibility" Value="Visible" /></VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="ButtonCollapsed" />
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <Border x:Name="BorderElement" Grid.ColumnSpan="2" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" />
+                            <ScrollViewer x:Name="ContentElement" Margin="3,1,1,1" Padding="{TemplateBinding Padding}" IsTabStop="False" ZoomMode="Disabled"
+                                          HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Hidden"
+                                          VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Hidden">
+                                <!-- flush with the tiles, steps aside when the box shows up around it -->
+                                <ScrollViewer.RenderTransform><TranslateTransform x:Name="TextMove" X="-5" /></ScrollViewer.RenderTransform>
+                            </ScrollViewer>
+                            <TextBlock x:Name="PlaceholderTextContentPresenter" Grid.ColumnSpan="2" Margin="3,1,1,1" Padding="{TemplateBinding Padding}"
+                                       Text="{TemplateBinding PlaceholderText}" Foreground="{ThemeResource TextControlPlaceholderForeground}" IsHitTestVisible="False" />
+                            <Button x:Name="DeleteButton" Grid.Column="1" Style="{StaticResource GroupNameClear}" MinWidth="34" VerticalAlignment="Stretch" IsTabStop="False" Visibility="Collapsed" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid x:Name="Root">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="32" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- straight from 0.3. as wide as the tiles, same 4 px gap around -->
+        <Grid x:Name="Header" Background="Transparent" Margin="0,-8,0,4"
+              PointerEntered="Header_PointerEntered"
+              PointerExited="Header_PointerExited"
+              Tapped="Header_Tapped">
+            <Grid.ContextFlyout>
+                <MenuFlyout x:Name="GroupMenu">
+                    <MenuFlyoutItem Text="Unpin group from Start" Click="UnpinGroup_Click">
+                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE77A;" /></MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                </MenuFlyout>
+            </Grid.ContextFlyout>
+            <Border x:Name="HeaderPlate" CornerRadius="5" Opacity="0" BorderThickness="1"
+                    Background="{ThemeResource GroupHover}" BorderBrush="{ThemeResource GroupHoverBorder}" />
+            <!-- doesnt take the mouse until its being edited, so the group can be dragged by it -->
+            <TextBox x:Name="TitleBox" Style="{StaticResource GroupNameBox}" IsHitTestVisible="False" IsTabStop="False" Margin="2,2,52,2"
+                     KeyDown="TitleBox_KeyDown" LostFocus="TitleBox_LostFocus" />
+            <FontIcon x:Name="Gripper" Glyph="&#xE76F;" FontSize="16" Opacity="0"
+                      HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0" />
+        </Grid>
+
+        <Border x:Name="TilesHost" Grid.Row="1" HorizontalAlignment="Left" />
+    </Grid>
+</UserControl>

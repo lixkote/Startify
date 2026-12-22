@@ -1,0 +1,46 @@
+namespace Startify
+{
+    // one row of the app list
+    [default_interface]
+    runtimeclass AppItem : Microsoft.UI.Xaml.Data.INotifyPropertyChanged
+    {
+        String Title{ get; };
+        String Chevron{ get; };
+        Int32 Kind{ get; };
+        Microsoft.UI.Xaml.Media.ImageSource Icon{ get; };
+    }
+
+    [default_interface]
+    runtimeclass AppTemplateSelector : Microsoft.UI.Xaml.Controls.DataTemplateSelector
+    {
+        AppTemplateSelector();
+        Microsoft.UI.Xaml.DataTemplate Header;
+        Microsoft.UI.Xaml.DataTemplate App;
+        Microsoft.UI.Xaml.DataTemplate Folder;
+        Microsoft.UI.Xaml.DataTemplate Child;
+    }
+
+    [default_interface]
+    runtimeclass TileControl : Microsoft.UI.Xaml.Controls.UserControl
+    {
+        TileControl();
+    }
+
+    [default_interface]
+    runtimeclass TileGroupControl : Microsoft.UI.Xaml.Controls.UserControl
+    {
+        TileGroupControl();
+    }
+
+    [default_interface]
+    runtimeclass StartMenu : Microsoft.UI.Xaml.Controls.UserControl
+    {
+        StartMenu();
+    }
+
+    [default_interface]
+    runtimeclass SettingsPage : Microsoft.UI.Xaml.Controls.UserControl
+    {
+        SettingsPage();
+    }
+}

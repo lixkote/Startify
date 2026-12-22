@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Startify.StartMenu"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Startify"
+    IsTabStop="True"
+    UseSystemFocusVisuals="False">
+
+    <UserControl.Resources>
+        <!-- text is 12 like in w10, anything bigger looks squished in 36 rows -->
+        <DataTemplate x:Key="HeaderRow" x:DataType="local:AppItem">
+            <Grid Height="36">
+                <TextBlock Text="{x:Bind Title}" FontSize="12" FontFamily="Segoe UI Variable Small" Margin="12,5,0,0" VerticalAlignment="Center" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="PlainRow" x:DataType="local:AppItem">
+            <Grid Height="36">
+                <Image Source="{x:Bind Icon, Mode=OneWay}" Width="24" Height="24" Margin="4,0,0,0" HorizontalAlignment="Left" />
+                <TextBlock Text="{x:Bind Title}" FontSize="12" FontFamily="Segoe UI Variable Small" Margin="36,0,8,2" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="FolderRow" x:DataType="local:AppItem">
+            <Grid Height="36">
+                <Image Source="{x:Bind Icon, Mode=OneWay}" Width="24" Height="24" Margin="4,0,0,0" HorizontalAlignment="Left" />
+                <TextBlock Text="{x:Bind Title}" FontSize="12" FontFamily="Segoe UI Variable Small" Margin="36,0,36,2" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <FontIcon Glyph="{x:Bind Chevron, Mode=OneWay}" FontSize="10" Width="12" Margin="0,0,20,0" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="ChildRow" x:DataType="local:AppItem">
+            <Grid Height="36">
+                <Image Source="{x:Bind Icon, Mode=OneWay}" Width="24" Height="24" Margin="12,0,0,0" HorizontalAlignment="Left" />
+                <TextBlock Text="{x:Bind Title}" FontSize="12" FontFamily="Segoe UI Variable Small" Margin="44,0,8,2" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </Grid>
+        </DataTemplate>
+        <local:AppTemplateSelector x:Key="RowSelector"
+            Header="{StaticResource HeaderRow}"
+            App="{StaticResource PlainRow}"
+            Folder="{StaticResource FolderRow}"
+            Child="{StaticResource ChildRow}" />
+
+    </UserControl.Resources>
+
+    <!-- the window is as big as the desktop, only MenuRoot is visible. resizing never moves the window -->
+    <Grid x:Name="Desk">
+        <Grid x:Name="MenuRoot" HorizontalAlignment="Left" VerticalAlignment="Bottom" Width="648" Height="640" Margin="10">
+            <Grid.ContextFlyout>
+                <MenuFlyout x:Name="RootMenu">
+                    <MenuFlyoutItem Text="Startify settings" Click="OpenSettings_Click">
+                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE713;" /></MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem Text="Exit Startify" Click="Exit_Click">
+                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE711;" /></MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                </MenuFlyout>
+            </Grid.ContextFlyout>
+
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="MenuMove" />
+            </Grid.RenderTransform>
+
+            <Border x:Name="Solid" CornerRadius="10" Visibility="Collapsed" />
+            <SystemBackdropElement x:Name="Acrylic" CornerRadius="10" />
+
+            <Grid x:Name="Body" Background="Transparent" CornerRadius="10">
+                <Border x:Name="Overlay" Margin="48,0,0,0" BorderThickness="1,0,0,0" BorderBrush="{ThemeResource OverlayBorder}" IsHitTestVisible="False" />
+                <!-- app list -->
+                <Grid x:Name="ListArea" Width="260" Margin="60,7,0,0" HorizontalAlignment="Left">
+                    <FlyoutBase.AttachedFlyout>
+                        <MenuFlyout x:Name="AppMenu">
+                            <MenuFlyoutItem x:Name="PinItem" Text="Pin to Start" Click="Pin_Click">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE718;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem x:Name="AdminItem" Text="Run as administrator" Click="Admin_Click">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7EF;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem x:Name="LocationItem" Text="Open file location" Click="Location_Click">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xED43;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem x:Name="UninstallItem" Text="Uninstall" Click="Uninstall_Click">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                        </MenuFlyout>
+                    </FlyoutBase.AttachedFlyout>
+                    <ListView x:Name="AppList"
+                              Padding="0,0,0,54"
+                              SelectionMode="None"
+                              IsItemClickEnabled="True"
+                              CanDragItems="True"
+                              ItemClick="AppList_ItemClick"
+                              ContextRequested="AppList_ContextRequested"
+                              DragItemsStarting="AppList_DragItemsStarting"
+                              DragItemsCompleted="AppList_DragItemsCompleted"
+                              ItemContainerStyle="{StaticResource AppRow}"
+                              ItemTemplateSelector="{StaticResource RowSelector}">
+                        <ListView.ItemContainerTransitions>
+                            <TransitionCollection>
+                                <AddDeleteThemeTransition />
+                                <RepositionThemeTransition IsStaggeringEnabled="False" />
+                            </TransitionCollection>
+                        </ListView.ItemContainerTransitions>
+                    </ListView>
+                    <Grid x:Name="LetterArea" Visibility="Collapsed" Background="Transparent" Tapped="LetterArea_Tapped">
+                        <VariableSizedWrapGrid x:Name="Letters" Orientation="Horizontal" ItemWidth="48" ItemHeight="48"
+                                               MaximumRowsOrColumns="5" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        </VariableSizedWrapGrid>
+                    </Grid>
+                </Grid>
+
+                <!-- tiles -->
+                <ScrollViewer x:Name="TilesArea" Margin="316,0,0,0" Background="Transparent"
+                              AllowDrop="True" DragOver="TilesArea_DragOver" Drop="TilesArea_Drop"
+                              VerticalScrollBarVisibility="Auto" VerticalScrollMode="Auto"
+                              HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
+                    <Grid Background="Transparent">
+                        <Grid x:Name="BoardFade">
+                            <Border x:Name="GroupsHost" Background="Transparent" Padding="8,17,8,16" />
+                        </Grid>
+                    </Grid>
+                </ScrollViewer>
+                <!-- water, glass and slime get drawn here -->
+                <Grid x:Name="SurfacePanel" Margin="316,0,0,0" IsHitTestVisible="False" />
+
+                <!-- left bar -->
+                <Grid x:Name="Rail" Width="48" HorizontalAlignment="Left" CornerRadius="10,0,0,10" Background="Transparent">
+                    <StackPanel VerticalAlignment="Top" Margin="0,4,0,0">
+                        <Button x:Name="HamburgerButton" Style="{StaticResource RailButton}" Click="Hamburger_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <FontIcon Glyph="&#xE700;" FontSize="16" Width="48" />
+                                <TextBlock Text="START" Style="{StaticResource RailText}" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel x:Name="RailItems" VerticalAlignment="Bottom">
+                        <Button x:Name="UserButton" Style="{StaticResource RailButton}">
+                            <StackPanel Orientation="Horizontal">
+                                <Grid Width="48"><PersonPicture x:Name="UserPicture" Width="20" Height="20" /></Grid>
+                                <TextBlock x:Name="UserNameText" Style="{StaticResource RailText}" />
+                            </StackPanel>
+                            <Button.Flyout>
+                                <MenuFlyout x:Name="UserMenu" Placement="Top">
+                                    <MenuFlyoutItem Text="Change account settings" Click="Account_Click">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE77B;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="Lock" Click="Lock_Click">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE72E;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="Sign out" Click="SignOut_Click">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xF3B1;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                        <Button x:Name="PersonalFolderButton" Tag="shell:UsersFilesFolder" Style="{StaticResource RailButton}" Click="Place_Click">
+                            <StackPanel Orientation="Horizontal"><FontIcon Glyph="&#xEC25;" FontSize="16" Width="48" /><TextBlock Text="Personal folder" Style="{StaticResource RailText}" /></StackPanel>
+                        </Button>
+                        <Button x:Name="DocumentsButton" Tag="shell:Personal" Style="{StaticResource RailButton}" Click="Place_Click">
+                            <StackPanel Orientation="Horizontal"><FontIcon Glyph="&#xE8A5;" FontSize="16" Width="48" /><TextBlock Text="Documents" Style="{StaticResource RailText}" /></StackPanel>
+                        </Button>
+                        <Button x:Name="DownloadsButton" Tag="shell:Downloads" Style="{StaticResource RailButton}" Click="Place_Click">
+                            <StackPanel Orientation="Horizontal"><FontIcon Glyph="&#xE896;" FontSize="16" Width="48" /><TextBlock Text="Downloads" Style="{StaticResource RailText}" /></StackPanel>
+                        </Button>
+                        <Button x:Name="MusicButton" Tag="shell:My Music" Style="{StaticResource RailButton}" Click="Place_Click">
+                            <StackPanel Orientation="Horizontal"><FontIcon Glyph="&#xE8D6;" FontSize="16" Width="48" /><TextBlock Text="Music" Style="{StaticResource RailText}" /></StackPanel>
+                        </Button>
+                        <Button x:Name="PicturesButton" Tag="shell:My Pictures" Style="{StaticResource RailButton}" Click="Place_Click">
+                            <StackPanel Orientation="Horizontal"><FontIcon Glyph="&#xEB9F;" FontSize="16" Width="48" /><TextBlock Text="Pictures" Style="{StaticResource RailText}" /></StackPanel>
+                        </Button>
+                        <Button x:Name="MoviesButton" Tag="shell:My Video" Style="{StaticResource RailButton}" Click="Place_Click">
+                            <StackPanel Orientation="Horizontal"><FontIcon Glyph="&#xE714;" FontSize="16" Width="48" /><TextBlock Text="Videos" Style="{StaticResource RailText}" /></StackPanel>
+                        </Button>
+                        <Button x:Name="NetworkButton" Tag="shell:NetworkPlacesFolder" Style="{StaticResource RailButton}" Click="Place_Click">
+                            <StackPanel Orientation="Horizontal"><FontIcon Glyph="&#xE968;" FontSize="16" Width="48" /><TextBlock Text="Network" Style="{StaticResource RailText}" /></StackPanel>
+                        </Button>
+                        <Button x:Name="ExplorerButton" Tag="explorer.exe" Style="{StaticResource RailButton}" Click="Place_Click">
+                            <StackPanel Orientation="Horizontal"><FontIcon Glyph="&#xEC50;" FontSize="16" Width="48" /><TextBlock Text="File Explorer" Style="{StaticResource RailText}" /></StackPanel>
+                        </Button>
+                        <Button x:Name="SettingsButton" Tag="ms-settings:" Style="{StaticResource RailButton}" Click="Place_Click">
+                            <StackPanel Orientation="Horizontal"><FontIcon Glyph="&#xE713;" FontSize="16" Width="48" /><TextBlock Text="Settings" Style="{StaticResource RailText}" /></StackPanel>
+                        </Button>
+                        <Button x:Name="PowerButton" Style="{StaticResource RailButton}">
+                            <StackPanel Orientation="Horizontal"><FontIcon Glyph="&#xE7E8;" FontSize="16" Width="48" /><TextBlock Text="Power" Style="{StaticResource RailText}" /></StackPanel>
+                            <Button.Flyout>
+                                <MenuFlyout x:Name="PowerMenu" Placement="Top">
+                                    <MenuFlyoutItem x:Name="SleepItem" Text="Sleep" Click="Sleep_Click">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE708;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem x:Name="HibernateItem" Text="Hibernate" Click="Hibernate_Click">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE823;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="Shut down" Click="Shutdown_Click">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7E8;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="Restart" Click="Restart_Click">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE72C;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                    </StackPanel>
+                    <!-- same line as next to the closed bar -->
+                    <Border x:Name="RailLine" Width="1" HorizontalAlignment="Right" Background="{ThemeResource OverlayBorder}" Visibility="Collapsed" IsHitTestVisible="False" />
+                </Grid>
+            </Grid>
+
+            <Border x:Name="Frame" CornerRadius="10" BorderThickness="1" BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}" IsHitTestVisible="False" />
+
+            <Border x:Name="TopGrip" Height="6" VerticalAlignment="Top" Background="Transparent" />
+            <Border x:Name="RightGrip" Width="6" HorizontalAlignment="Right" Background="Transparent" />
+            <Border x:Name="CornerGrip" Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Top" Background="Transparent" />
+        </Grid>
+    </Grid>
+</UserControl>

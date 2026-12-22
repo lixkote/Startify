@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Startify.TileControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid x:Name="Face">
+        <!-- plain stock winui button, no own colors -->
+        <Button x:Name="Plate"
+                Style="{StaticResource DefaultButtonStyle}"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Stretch"
+                Padding="0"
+                CornerRadius="5"
+                Click="Plate_Click">
+            <Button.ContextFlyout>
+                <MenuFlyout x:Name="TileMenu" Opening="TileMenu_Opening">
+                    <MenuFlyoutItem Text="Unpin from Start" Click="Unpin_Click">
+                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE77A;" /></MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutSubItem Text="Resize">
+                        <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE740;" /></MenuFlyoutSubItem.Icon>
+                        <RadioMenuFlyoutItem x:Name="SizeSmall" Text="Small" GroupName="size" Click="Size_Click" />
+                        <RadioMenuFlyoutItem x:Name="SizeMedium" Text="Medium" GroupName="size" Click="Size_Click" />
+                        <RadioMenuFlyoutItem x:Name="SizeWide" Text="Wide" GroupName="size" Click="Size_Click" />
+                        <RadioMenuFlyoutItem x:Name="SizeLarge" Text="Large" GroupName="size" Click="Size_Click" />
+                    </MenuFlyoutSubItem>
+                    <MenuFlyoutSubItem x:Name="MoreItem" Text="More">
+                        <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE712;" /></MenuFlyoutSubItem.Icon>
+                        <MenuFlyoutItem x:Name="LiveToggle" Text="Turn Live Tile off" Click="LiveToggle_Click">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7B3;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="AdminItem" Text="Run as administrator" Click="Admin_Click">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7EF;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="LocationItem" Text="Open file location" Click="Location_Click">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xED43;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="AppSettingsItem" Text="App settings" Click="AppSettings_Click">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE713;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                    </MenuFlyoutSubItem>
+                    <MenuFlyoutItem x:Name="UninstallItem" Text="Uninstall" Click="Uninstall_Click">
+                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" /></MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                </MenuFlyout>
+            </Button.ContextFlyout>
+        </Button>
+
+        <!-- hover effects: InkHost under the icon, Edge on top, the button itself stays alone -->
+        <Grid x:Name="InkHost" IsHitTestVisible="False" />
+        <Image x:Name="Logo" IsHitTestVisible="False" Stretch="Uniform"
+               HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <Grid x:Name="GifHost" IsHitTestVisible="False" CornerRadius="4" Margin="1" Visibility="Collapsed">
+            <Image x:Name="GifPicture" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Grid>
+        <Grid x:Name="LiveHost" IsHitTestVisible="False" CornerRadius="4" Margin="1" />
+        <TextBlock x:Name="Caption" IsHitTestVisible="False"
+                   Margin="8,0,8,6" VerticalAlignment="Bottom"
+                   FontSize="12" TextTrimming="CharacterEllipsis" />
+        <Border x:Name="Badge" IsHitTestVisible="False" Visibility="Collapsed"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,6,6"
+                MinWidth="16" Height="16" CornerRadius="8" Padding="4,0"
+                Background="{ThemeResource AccentFillColorDefaultBrush}">
+            <TextBlock x:Name="BadgeText" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+        </Border>
+
+        <Border x:Name="Edge" IsHitTestVisible="False" CornerRadius="5" BorderThickness="1" />
+    </Grid>
+</UserControl>
