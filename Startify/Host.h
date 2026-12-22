@@ -45,6 +45,7 @@ namespace st
         void Open(HMONITOR where);
         bool DismissSearch(HMONITOR where);
         bool waiting = false, searchStuck = false;
+        ULONGLONG holdUntil = 0;       // search is still giving the focus away, not a reason to close
         void HideNow();
         void Deactivated();
         void LostFocus();
