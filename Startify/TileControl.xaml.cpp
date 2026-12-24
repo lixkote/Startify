@@ -17,6 +17,7 @@ namespace winrt::Startify::implementation
     {
         TileControlT::InitializeComponent();
         st::TranslateMenu(TileMenu().Items());
+        TileMenu().SystemBackdrop(st::FlyoutBackdrop());
         live = make_self<st::LiveView>();
         LiveHost().Children().Append(live.as<UIElement>());
         live->pageShown = [this](bool showName, bool onImage)
@@ -137,7 +138,8 @@ namespace winrt::Startify::implementation
     void TileControl::RefreshLive()
     {
         if (gif) return;
-        bool on = st::g_options.live && tile->live;
+        // small ones never had live content in w10, just the icon and the badge
+        bool on = st::g_options.live && tile->live && tile->size != TileSize::Small;
         if (!live->Show(on ? tile->content : std::vector<st::TileContent>{}, tile->size))
         {
             Logo().Visibility(Visibility::Visible);
@@ -192,10 +194,10 @@ namespace winrt::Startify::implementation
 
     void TileControl::TileMenu_Opening(Object const&, Object const&)
     {
-        Controls::RadioMenuFlyoutItem sizes[] = { SizeSmall(), SizeMedium(), SizeWide(), SizeLarge() };
-        sizes[(int)tile->size].IsChecked(true);
+        Controls::ToggleMenuFlyoutItem sizes[] = { SizeSmall(), SizeMedium(), SizeWide(), SizeLarge() };
+        for (int i = 0; i < 4; i++) sizes[i].IsChecked(i == (int)tile->size);
+        if (!gif) if (auto m = StartMenu::Current()) m->FillMore(tile->path, tile->family, tile->aumid, TaskbarItem(), TaskbarIcon(), AdminItem(), LocationItem(), AppSettingsItem(), ReviewItem());
         auto packaged = tile->Packaged() ? Visibility::Visible : Visibility::Collapsed;
-        auto plain = tile->Packaged() ? Visibility::Collapsed : Visibility::Visible;
         LiveToggle().Text(st::Tr(tile->live ? L"Turn Live Tile off" : L"Turn Live Tile on"));
         // only when the app really put something on the tile, or it was turned off here
         LiveToggle().Visibility(tile->Packaged() && (!tile->live || !tile->content.empty() || !tile->badge.empty()) ? Visibility::Visible : Visibility::Collapsed);
@@ -203,9 +205,6 @@ namespace winrt::Startify::implementation
         SizeLarge().Visibility(gif ? Visibility::Visible : packaged);
         MoreItem().Visibility(gif ? Visibility::Collapsed : Visibility::Visible);
         UninstallItem().Visibility(gif ? Visibility::Collapsed : Visibility::Visible);
-        AppSettingsItem().Visibility(packaged);
-        AdminItem().Visibility(plain);
-        LocationItem().Visibility(plain);
     }
 
     void TileControl::Size_Click(Object const& sender, RoutedEventArgs const&)
@@ -228,6 +227,8 @@ namespace winrt::Startify::implementation
     void TileControl::Unpin_Click(Object const&, RoutedEventArgs const&) { if (auto m = StartMenu::Current()) m->Unpin(tile); }
     void TileControl::Admin_Click(Object const&, RoutedEventArgs const&) { if (auto m = StartMenu::Current()) m->Launch(tile->path, tile->aumid, true); }
     void TileControl::Location_Click(Object const&, RoutedEventArgs const&) { if (auto m = StartMenu::Current()) m->ShowLocation(tile->path); }
+    void TileControl::Taskbar_Click(Object const&, RoutedEventArgs const&) { st::ToggleTaskbar(tile->path, tile->aumid); }
+    void TileControl::Review_Click(Object const&, RoutedEventArgs const&) { if (auto m = StartMenu::Current()) m->OpenPlace(L"ms-windows-store://review/?PFN=" + tile->family); }
     void TileControl::AppSettings_Click(Object const&, RoutedEventArgs const&) { if (auto m = StartMenu::Current()) m->OpenPlace(L"ms-settings:appsfeatures"); }
     void TileControl::Uninstall_Click(Object const&, RoutedEventArgs const&) { if (auto m = StartMenu::Current()) m->Uninstall(tile->name, tile->family, *this); }
 }

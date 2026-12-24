@@ -273,9 +273,12 @@ namespace st
         static const bool polish = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_POLISH;
         static const std::map<std::wstring, const wchar_t*, std::less<>> pl =
         {
-            { L"Unpin group from Start", L"Odepnij grupę od menu Start" },
-            { L"Unpin from Start", L"Odepnij od menu Start" },
-            { L"Pin to Start", L"Przypnij do menu Start" },
+            { L"Unpin group from Start", L"Odepnij grupę od obszaru startowego" },
+            { L"Unpin from Start", L"Odepnij od obszaru startowego" },
+            { L"Pin to Start", L"Przypnij do obszaru startowego" },
+            { L"Pin to taskbar", L"Przypnij do paska zadań" },
+            { L"Unpin from taskbar", L"Odepnij od paska zadań" },
+            { L"Rate and review", L"Oceń i zrecenzuj" },
             { L"Resize", L"Zmień rozmiar" },
             { L"Small", L"Mały" },
             { L"Medium", L"Średni" },

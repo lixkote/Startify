@@ -572,7 +572,7 @@ namespace st::hover
         auto b = t.Edge().BorderBrush().try_as<muxm::RadialGradientBrush>();
         if (!b)
         {
-            Color ink = t.ActualTheme() == ElementTheme::Light ? Color{ 200, 0, 0, 0 } : Color{ 200, 255, 255, 255 };
+            Color ink = t.ActualTheme() == ElementTheme::Light ? Color{ 90, 0, 0, 0 } : Color{ 90, 255, 255, 255 };
             b = muxm::RadialGradientBrush();
             b.MappingMode(muxm::BrushMappingMode::Absolute);
             b.RadiusX(RevealRadius);

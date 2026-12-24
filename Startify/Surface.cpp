@@ -180,7 +180,6 @@ float4 Slime(float2 p)
 // five lights walk around the mouse and only the frames catch them
 static const float3 Lights[5] = { float3(0, 240, 255) / 255, float3(173, 0, 255) / 255, float3(255, 80, 120) / 255, float3(0, 255, 148) / 255, float3(0, 140, 255) / 255 };
 static const float Pale[5] = { 0, 0.4, 0.1, 0.6, 0.2 };       // shades when theres just one color
-static const float2 Lines[3] = { float2(9, 0.22), float2(4.5, 0.35), float2(1, 1) };     // wide and faint first
 
 float4 Rainbow(float2 p)
 {
@@ -191,14 +190,15 @@ float4 Rainbow(float2 p)
         if (any(p < r.xy) || any(p > r.xy + r.zw)) continue;
         float4 shape = float4(r.xy + r.zw / 2, r.zw / 2);
         float edge = Round(p, shape, 5);
-        // the wide ones need a bigger radius or they end in a sharp corner inside
+        // the glow needs a bigger radius or it ends in a sharp corner inside
         float soft = Round(p, shape, 10);
         // and nothing outside of the tile, it used to fill up the corners
         float body = saturate(0.5 - edge * scale);
         float4 c = 0;
-        [unroll] for (int l = 0; l < 3; l++)
+        // soft glow that dies within a few pixels, then the 1px line on top
+        [unroll] for (int l = 0; l < 2; l++)
         {
-            float cover = saturate((Lines[l].x / 2 - abs(l == 2 ? edge + 0.5 : soft + 1)) * scale + 0.5) * Lines[l].y * body;
+            float cover = (l ? saturate((0.5 - abs(edge + 0.5)) * scale + 0.5) : exp(min(soft, 0) / 1.5) * 0.3) * body;
             [unroll] for (int i = 0; i < 5; i++)
             {
                 float a = turn + i * 1.2566;

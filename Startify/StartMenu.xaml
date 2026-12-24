@@ -69,14 +69,25 @@
                     <FlyoutBase.AttachedFlyout>
                         <MenuFlyout x:Name="AppMenu">
                             <MenuFlyoutItem x:Name="PinItem" Text="Pin to Start" Click="Pin_Click">
-                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE718;" /></MenuFlyoutItem.Icon>
+                                <MenuFlyoutItem.Icon><FontIcon x:Name="PinIcon" Glyph="&#xE718;" /></MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
-                            <MenuFlyoutItem x:Name="AdminItem" Text="Run as administrator" Click="Admin_Click">
-                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7EF;" /></MenuFlyoutItem.Icon>
-                            </MenuFlyoutItem>
-                            <MenuFlyoutItem x:Name="LocationItem" Text="Open file location" Click="Location_Click">
-                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xED43;" /></MenuFlyoutItem.Icon>
-                            </MenuFlyoutItem>
+                            <MenuFlyoutSubItem Text="More">
+                                <MenuFlyoutItem x:Name="TaskbarItem" Text="Pin to taskbar" Click="Taskbar_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon x:Name="TaskbarIcon" Glyph="&#xE718;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem x:Name="AdminItem" Text="Run as administrator" Click="Admin_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7EF;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem x:Name="LocationItem" Text="Open file location" Click="Location_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE838;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem x:Name="AppSettingsItem" Text="App settings" Click="AppSettings_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE713;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem x:Name="ReviewItem" Text="Rate and review" Click="Review_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE734;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyoutSubItem>
                             <MenuFlyoutItem x:Name="UninstallItem" Text="Uninstall" Click="Uninstall_Click">
                                 <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" /></MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
@@ -108,7 +119,7 @@
                 </Grid>
 
                 <!-- tiles -->
-                <ScrollViewer x:Name="TilesArea" Margin="316,0,0,0" Background="Transparent"
+                <ScrollViewer x:Name="TilesArea" Margin="324,0,0,0" Background="Transparent"
                               AllowDrop="True" DragOver="TilesArea_DragOver" Drop="TilesArea_Drop"
                               VerticalScrollBarVisibility="Auto" VerticalScrollMode="Auto"
                               HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
@@ -119,7 +130,7 @@
                     </Grid>
                 </ScrollViewer>
                 <!-- water, glass and slime get drawn here -->
-                <Grid x:Name="SurfacePanel" Margin="316,0,0,0" IsHitTestVisible="False" />
+                <Grid x:Name="SurfacePanel" Margin="324,0,0,0" IsHitTestVisible="False" />
 
                 <!-- left bar -->
                 <Grid x:Name="Rail" Width="48" HorizontalAlignment="Left" CornerRadius="10,0,0,10" Background="Transparent">
@@ -184,7 +195,7 @@
                         <Button x:Name="PowerButton" Style="{StaticResource RailButton}">
                             <StackPanel Orientation="Horizontal"><FontIcon Glyph="&#xE7E8;" FontSize="16" Width="48" /><TextBlock Text="Power" Style="{StaticResource RailText}" /></StackPanel>
                             <Button.Flyout>
-                                <MenuFlyout x:Name="PowerMenu" Placement="Top">
+                                <MenuFlyout x:Name="PowerMenu" Placement="Top" Opening="PowerMenu_Opening">
                                     <MenuFlyoutItem x:Name="SleepItem" Text="Sleep" Click="Sleep_Click">
                                         <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE708;" /></MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
@@ -195,7 +206,7 @@
                                         <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7E8;" /></MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
                                     <MenuFlyoutItem Text="Restart" Click="Restart_Click">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE72C;" /></MenuFlyoutItem.Icon>
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE777;" /></MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
                                 </MenuFlyout>
                             </Button.Flyout>

@@ -169,12 +169,17 @@ namespace st
         return nullptr;
     }
 
-    bool TileStore::Pin(App const& app, GroupPtr group, int index)
+    TilePtr TileStore::Find(App const& app) const
     {
-        if (app.folder) return false;
         for (auto& g : groups)
             for (auto& t : g->tiles)
-                if (!app.aumid.empty() ? Same(t->aumid, app.aumid) : Same(t->path, app.path)) return false;
+                if (!app.aumid.empty() ? Same(t->aumid, app.aumid) : Same(t->path, app.path)) return t;
+        return nullptr;
+    }
+
+    bool TileStore::Pin(App const& app, GroupPtr group, int index)
+    {
+        if (app.folder || Find(app)) return false;
 
         auto t = std::make_shared<Tile>();
         t->path = app.path;

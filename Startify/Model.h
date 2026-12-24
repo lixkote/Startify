@@ -87,6 +87,7 @@ namespace st
         bool AddGif(std::filesystem::path const& file);
         static std::filesystem::path GifFile(std::wstring const& name);
         bool Pin(App const& app, GroupPtr group, int index);
+        TilePtr Find(App const& app) const;
         void Unpin(TilePtr const& tile);
         GroupPtr GroupOf(TilePtr const& tile) const;
     };

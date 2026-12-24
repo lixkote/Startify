@@ -29,6 +29,8 @@ namespace winrt::Startify::implementation
         void LiveToggle_Click(Object const&, mux::RoutedEventArgs const&);
         void Admin_Click(Object const&, mux::RoutedEventArgs const&);
         void Location_Click(Object const&, mux::RoutedEventArgs const&);
+        void Taskbar_Click(Object const&, mux::RoutedEventArgs const&);
+        void Review_Click(Object const&, mux::RoutedEventArgs const&);
         void AppSettings_Click(Object const&, mux::RoutedEventArgs const&);
         void Uninstall_Click(Object const&, mux::RoutedEventArgs const&);
 

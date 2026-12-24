@@ -12,6 +12,7 @@
 #include <dwmapi.h>
 #include <powrprof.h>
 #include <sddl.h>
+#undef GetObject     // json has its own
 #undef GetCurrentTime
 
 #include <algorithm>
@@ -41,6 +42,7 @@
 #include <winrt/Windows.ApplicationModel.Activation.h>
 #include <winrt/Windows.ApplicationModel.Core.h>
 #include <winrt/Windows.ApplicationModel.DataTransfer.h>
+#include <winrt/Windows.Data.Json.h>
 #include <winrt/Windows.Data.Xml.Dom.h>
 #include <winrt/Windows.Management.Deployment.h>
 #include <winrt/Windows.Storage.h>

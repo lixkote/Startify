@@ -46,6 +46,8 @@ namespace st
 
     // english in, polish out on polish windows
     winrt::hstring Tr(std::wstring_view english);
+    // the stock one turns gray whenever xaml thinks we are inactive
+    muxm::SystemBackdrop FlyoutBackdrop();
     void TranslateMenu(wf::Collections::IVector<muxc::MenuFlyoutItemBase> const& items);
     void TranslateTree(Object const& element);
 

@@ -34,9 +34,13 @@ namespace winrt::Startify::implementation
         // ---- for tiles
         void Launch(std::wstring const& path, std::wstring const& aumid, bool admin);
         void ShowLocation(std::wstring const& path);
+        void FillMore(std::wstring const& path, std::wstring const& family, std::wstring const& aumid, mux::Controls::MenuFlyoutItem const& taskbar, mux::Controls::FontIcon const& icon,
+            mux::UIElement const& admin, mux::UIElement const& location, mux::UIElement const& settings, mux::UIElement const& review);
         void OpenPlace(std::wstring const& target);
         void Uninstall(std::wstring const& name, std::wstring const& family, mux::FrameworkElement const& at);
         void Unpin(st::TilePtr const& t);
+        void PinLast(st::App const& app);
+        void SystemPins(std::vector<std::wstring> const& added, std::vector<std::wstring> const& removed);
         void UnpinGroup(st::GroupPtr const& g);
         bool AddGif(std::wstring const& file);
         std::vector<st::AppPtr> const& Apps() const { return apps; }
@@ -65,6 +69,10 @@ namespace winrt::Startify::implementation
         void Place_Click(Object const&, mux::RoutedEventArgs const&);
         void Pin_Click(Object const&, mux::RoutedEventArgs const&);
         void Admin_Click(Object const&, mux::RoutedEventArgs const&);
+        void Taskbar_Click(Object const&, mux::RoutedEventArgs const&);
+        void Review_Click(Object const&, mux::RoutedEventArgs const&);
+        void AppSettings_Click(Object const&, mux::RoutedEventArgs const&);
+        void PowerMenu_Opening(Object const&, Object const&);
         void Location_Click(Object const&, mux::RoutedEventArgs const&);
         void Uninstall_Click(Object const&, mux::RoutedEventArgs const&);
         void OpenSettings_Click(Object const&, mux::RoutedEventArgs const&);
@@ -87,7 +95,7 @@ namespace winrt::Startify::implementation
         winrt::event_token resizeFrame{};
         st::Look look;
         com_ptr<st::MenuAcrylic> acrylic;
-        double TilesLeft() const { return showList ? 324 : 60; }
+        double TilesLeft() const { return showList ? 332 : 60; }
         bool TilesVisible() const;
         double WidthWith(int cols) const;
         void HookGrip(mux::Controls::Border const& grip, bool x, bool y);

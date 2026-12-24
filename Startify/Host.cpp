@@ -96,6 +96,40 @@ namespace st
         controller = nullptr;
     }
 
+    void FlyoutAcrylic::OnTargetConnected(ICompositionSupportsSystemBackdrop const& target, mux::XamlRoot const& root)
+    {
+        muxm::SystemBackdropT<FlyoutAcrylic>::OnTargetConnected(target, root);
+        SystemCompositor();
+        SystemBackdrops::SystemBackdropConfiguration config;
+        config.IsInputActive(true);
+        config.Theme(light ? SystemBackdrops::SystemBackdropTheme::Light : SystemBackdrops::SystemBackdropTheme::Dark);
+        SystemBackdrops::DesktopAcrylicController c;
+        c.SetSystemBackdropConfiguration(config);
+        BYTE v = light ? 0xF9 : 0x20;
+        c.TintColor({ 255, v, v, v });
+        c.FallbackColor({ 255, v, v, v });
+        c.TintOpacity(light ? 0.0f : 0.5f);
+        c.LuminosityOpacity(light ? 0.85f : 0.9f);
+        c.AddSystemBackdropTarget(target);
+        all.insert_or_assign(winrt::get_abi(target), c);
+    }
+
+    void FlyoutAcrylic::OnTargetDisconnected(ICompositionSupportsSystemBackdrop const& target)
+    {
+        muxm::SystemBackdropT<FlyoutAcrylic>::OnTargetDisconnected(target);
+        auto it = all.find(winrt::get_abi(target));
+        if (it == all.end()) return;
+        it->second.RemoveSystemBackdropTarget(target);
+        it->second.Close();
+        all.erase(it);
+    }
+
+    muxm::SystemBackdrop FlyoutBackdrop()
+    {
+        static muxm::SystemBackdrop b = winrt::make<FlyoutAcrylic>();
+        return b;
+    }
+
     // ---- window
 
     Host& Host::Get() { static Host* h = new Host; return *h; }
@@ -537,6 +571,8 @@ namespace st
                     ui.TryEnqueue([this] { menu->ReloadApps(); });
                 }
             }).detach();
+
+        WatchSystemPins([this](auto added, auto removed) { ui.TryEnqueue([this, added, removed] { menu->SystemPins(added, removed); }); });
 
         try
         {

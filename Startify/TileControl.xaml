@@ -19,25 +19,37 @@
                         <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE77A;" /></MenuFlyoutItem.Icon>
                     </MenuFlyoutItem>
                     <MenuFlyoutSubItem Text="Resize">
-                        <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE740;" /></MenuFlyoutSubItem.Icon>
-                        <RadioMenuFlyoutItem x:Name="SizeSmall" Text="Small" GroupName="size" Click="Size_Click" />
-                        <RadioMenuFlyoutItem x:Name="SizeMedium" Text="Medium" GroupName="size" Click="Size_Click" />
-                        <RadioMenuFlyoutItem x:Name="SizeWide" Text="Wide" GroupName="size" Click="Size_Click" />
-                        <RadioMenuFlyoutItem x:Name="SizeLarge" Text="Large" GroupName="size" Click="Size_Click" />
+                        <ToggleMenuFlyoutItem x:Name="SizeSmall" Text="Small" Click="Size_Click">
+                            <ToggleMenuFlyoutItem.Icon><FontIcon Glyph="&#xE743;" /></ToggleMenuFlyoutItem.Icon>
+                        </ToggleMenuFlyoutItem>
+                        <ToggleMenuFlyoutItem x:Name="SizeMedium" Text="Medium" Click="Size_Click">
+                            <ToggleMenuFlyoutItem.Icon><FontIcon Glyph="&#xE744;" /></ToggleMenuFlyoutItem.Icon>
+                        </ToggleMenuFlyoutItem>
+                        <ToggleMenuFlyoutItem x:Name="SizeWide" Text="Wide" Click="Size_Click">
+                            <ToggleMenuFlyoutItem.Icon><FontIcon Glyph="&#xE745;" /></ToggleMenuFlyoutItem.Icon>
+                        </ToggleMenuFlyoutItem>
+                        <ToggleMenuFlyoutItem x:Name="SizeLarge" Text="Large" Click="Size_Click">
+                            <ToggleMenuFlyoutItem.Icon><FontIcon Glyph="&#xE747;" /></ToggleMenuFlyoutItem.Icon>
+                        </ToggleMenuFlyoutItem>
                     </MenuFlyoutSubItem>
                     <MenuFlyoutSubItem x:Name="MoreItem" Text="More">
-                        <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE712;" /></MenuFlyoutSubItem.Icon>
                         <MenuFlyoutItem x:Name="LiveToggle" Text="Turn Live Tile off" Click="LiveToggle_Click">
                             <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7B3;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="TaskbarItem" Text="Pin to taskbar" Click="Taskbar_Click">
+                            <MenuFlyoutItem.Icon><FontIcon x:Name="TaskbarIcon" Glyph="&#xE718;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                         <MenuFlyoutItem x:Name="AdminItem" Text="Run as administrator" Click="Admin_Click">
                             <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7EF;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                         <MenuFlyoutItem x:Name="LocationItem" Text="Open file location" Click="Location_Click">
-                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xED43;" /></MenuFlyoutItem.Icon>
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE838;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                         <MenuFlyoutItem x:Name="AppSettingsItem" Text="App settings" Click="AppSettings_Click">
                             <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE713;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="ReviewItem" Text="Rate and review" Click="Review_Click">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE734;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                     </MenuFlyoutSubItem>
                     <MenuFlyoutItem x:Name="UninstallItem" Text="Uninstall" Click="Uninstall_Click">

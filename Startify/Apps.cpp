@@ -54,6 +54,8 @@ namespace st
         return app;
     }
 
+    AppPtr AppFromFile(std::wstring const& path) { return FromFile(path); }
+
     // same shortcut for all users and for me shows up once
     static void Put(std::vector<AppPtr>& list, AppPtr const& app)
     {
@@ -176,6 +178,102 @@ namespace st
         catch (...) { LogError(L"packages"); }
         std::sort(found.begin(), found.end(), ByTitle);
         return found;
+    }
+
+    // ---- pins of the real start menu
+
+    // start2.bin itself is scrambled, powershell can export it as json
+    static bool ExportPins(std::vector<std::wstring>& ids)
+    {
+        fs::path out = CacheFolder() / L"pins.json";
+        std::error_code ec;
+        fs::create_directories(out.parent_path(), ec);
+        fs::remove(out, ec);
+        std::wstring quoted;
+        for (wchar_t c : out.wstring()) quoted += c == L'\'' ? L"\'\'" : std::wstring(1, c);
+        wchar_t sys[MAX_PATH]{};
+        GetSystemDirectoryW(sys, MAX_PATH);
+        std::wstring exe = std::wstring(sys) + L"\\WindowsPowerShell\\v1.0\\powershell.exe";
+        std::wstring cmd = L"\"" + exe + L"\" -NoProfile -NonInteractive -Command \"Export-StartLayout -Path '" + quoted + L"'\"";
+        STARTUPINFOW si{ sizeof(si) };
+        PROCESS_INFORMATION pi{};
+        if (!CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) return false;
+        WaitForSingleObject(pi.hProcess, 30000);
+        CloseHandle(pi.hProcess);
+        CloseHandle(pi.hThread);
+
+        std::wstring text = ReadFile(out);
+        fs::remove(out, ec);
+        winrt::Windows::Data::Json::JsonObject root{ nullptr };
+        if (!winrt::Windows::Data::Json::JsonObject::TryParse(text, root) || !root.HasKey(L"pinnedList")) return false;
+        for (auto const& v : root.GetNamedArray(L"pinnedList"))
+        {
+            if (v.ValueType() != winrt::Windows::Data::Json::JsonValueType::Object) continue;
+            auto o = v.GetObject();
+            std::wstring link(o.GetNamedString(L"desktopAppLink", L"")), app(o.GetNamedString(L"packagedAppId", L""));
+            if (!link.empty())
+            {
+                wchar_t full[1024]{};
+                ExpandEnvironmentStringsW(link.c_str(), full, 1024);
+                ids.push_back(full);
+            }
+            else if (!app.empty()) ids.push_back(app);
+        }
+        return !ids.empty();
+    }
+
+    void WatchSystemPins(std::function<void(std::vector<std::wstring>, std::vector<std::wstring>)> changed)
+    {
+        std::thread([changed]
+        {
+            winrt::init_apartment();
+            fs::path dir = CacheFolder().parent_path() / L"Packages\\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\\LocalState";
+            fs::path file = dir / L"start2.bin", known = CacheFolder() / L"pins.txt";
+            HANDLE h = FindFirstChangeNotificationW(dir.c_str(), FALSE, FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_SIZE);
+            if (h == INVALID_HANDLE_VALUE) { Log(L"no real start menu to watch"); return; }
+
+            std::error_code ec;
+            bool first = !fs::exists(known, ec);
+            fs::file_time_type seen{};
+            // pinned while we were off
+            if (!first && fs::last_write_time(known, ec) >= fs::last_write_time(file, ec)) seen = fs::last_write_time(file, ec);
+            for (;;)
+            {
+                auto now = fs::last_write_time(file, ec);
+                std::vector<std::wstring> ids;
+                if (!ec && now != seen)
+                {
+                    seen = now;
+                    bool ok = false;
+                    try { ok = ExportPins(ids); }
+                    catch (...) { LogError(L"system pins"); }
+                    if (!ok) Log(L"couldnt read the pins of the real start menu");
+                    else
+                    {
+                        std::vector<std::wstring> before, added, removed;
+                        std::wstringstream in(ReadFile(known));
+                        for (std::wstring l; std::getline(in, l);) if (!l.empty()) before.push_back(l);
+                        auto minus = [](auto& a, auto& b, auto& to)
+                        {
+                            for (auto& x : a) if (std::none_of(b.begin(), b.end(), [&](auto& y) { return Same(x, y); })) to.push_back(x);
+                        };
+                        minus(ids, before, added);
+                        minus(before, ids, removed);
+                        std::wstring text;
+                        for (auto& i : ids) text += i + L"\n";
+                        WriteFile(known, text);
+                        if (first) Log(L"real start menu has " + std::to_wstring(ids.size()) + L" pins, watching");
+                        // nobody pins ten things at once, thats windows resetting its layout
+                        else if (added.size() + removed.size() > 5) Log(L"too many pins changed at once, leaving them");
+                        else if (!added.empty() || !removed.empty()) changed(added, removed);
+                        first = false;
+                    }
+                }
+                if (WaitForSingleObject(h, INFINITE) != WAIT_OBJECT_0) return;
+                FindNextChangeNotification(h);
+                while (WaitForSingleObject(h, 400) == WAIT_OBJECT_0) FindNextChangeNotification(h);
+            }
+        }).detach();
     }
 
     // # digits, & symbols, rest as is so Ż stays Ż
@@ -448,6 +546,90 @@ namespace st
     void ShowInExplorer(std::wstring const& path)
     {
         if (!path.empty()) Run(L"explorer.exe", false, L"/select,\"" + path + L"\"");
+    }
+
+    bool FromStore(std::wstring const& family)
+    {
+        if (family.empty()) return false;
+        try
+        {
+            for (auto const& p : PackageManager().FindPackagesForUser(L"", family))
+                if (p.SignatureKind() == winrt::Windows::ApplicationModel::PackageSignatureKind::Store) return true;
+        }
+        catch (...) {}
+        return false;
+    }
+
+    // ---- taskbar pins
+
+    static std::wstring Hex(HRESULT hr)
+    {
+        wchar_t t[16];
+        swprintf_s(t, L"0x%08x", (unsigned)hr);
+        return t;
+    }
+
+    // undocumented, same thing firefox uses. explorer itself pins through it too
+    static const CLSID TaskbandPin = { 0x90AA3A4E, 0x1CBA, 0x4233, { 0xB8, 0xBB, 0x53, 0x57, 0x73, 0xD4, 0x84, 0x49 } };
+
+    struct __declspec(uuid("0DD79AE2-D156-45D4-9EEB-3B549769E940")) PinnedList : IUnknown
+    {
+        virtual HRESULT __stdcall EnumObjects(void**) = 0;
+        virtual HRESULT __stdcall GetPinnableInfo(void*, int, void**, void**, PWSTR*, INT*) = 0;
+        virtual HRESULT __stdcall IsPinnable(void*, int) = 0;
+        virtual HRESULT __stdcall Resolve(HWND, ULONG, PCIDLIST_ABSOLUTE, PIDLIST_ABSOLUTE*) = 0;
+        virtual HRESULT __stdcall LegacyModify(PCIDLIST_ABSOLUTE, PCIDLIST_ABSOLUTE) = 0;
+        virtual HRESULT __stdcall GetChangeCount(ULONG*) = 0;
+        virtual HRESULT __stdcall IsPinned(PCIDLIST_ABSOLUTE) = 0;
+        virtual HRESULT __stdcall GetPinnedItem(PCIDLIST_ABSOLUTE, PIDLIST_ABSOLUTE*) = 0;
+        virtual HRESULT __stdcall GetAppIDForPinnedItem(PCIDLIST_ABSOLUTE, PWSTR*) = 0;
+        virtual HRESULT __stdcall ItemChangeNotify(PCIDLIST_ABSOLUTE, PCIDLIST_ABSOLUTE) = 0;
+        virtual HRESULT __stdcall UpdateForRemovedItemsAsNecessary() = 0;
+        virtual HRESULT __stdcall PinShellLink(PCWSTR, IShellLinkW*) = 0;
+        virtual HRESULT __stdcall GetPinnedItemForAppID(PCWSTR, PIDLIST_ABSOLUTE*) = 0;
+        virtual HRESULT __stdcall Modify(PCIDLIST_ABSOLUTE unpin, PCIDLIST_ABSOLUTE pin, int caller) = 0;
+    };
+
+    struct PinTarget
+    {
+        winrt::com_ptr<PinnedList> list;
+        PIDLIST_ABSOLUTE id = nullptr;
+        PinTarget(std::wstring const& path, std::wstring const& aumid)
+        {
+            if (FAILED(CoCreateInstance(TaskbandPin, nullptr, CLSCTX_INPROC_SERVER, __uuidof(PinnedList), list.put_void()))) return;
+            SHParseDisplayName((aumid.empty() ? path : L"shell:AppsFolder\\" + aumid).c_str(), nullptr, &id, 0, nullptr);
+        }
+        ~PinTarget() { CoTaskMemFree(id); }
+        bool Pinned() { return list && id && list->IsPinned(id) == S_OK; }
+    };
+
+    bool OnTaskbar(std::wstring const& path, std::wstring const& aumid) { return PinTarget(path, aumid).Pinned(); }
+
+    void ToggleTaskbar(std::wstring const& path, std::wstring const& aumid)
+    {
+        PinTarget t(path, aumid);
+        if (!t.list || !t.id) { Log(L"no taskbar pinning here"); return; }
+        constexpr int Explorer = 4;
+        if (t.Pinned())
+        {
+            // the taskbar has its own copy of the shortcut
+            PIDLIST_ABSOLUTE own = nullptr;
+            t.list->GetPinnedItem(t.id, &own);
+            HRESULT hr = t.list->Modify(own ? own : t.id, nullptr, Explorer);
+            CoTaskMemFree(own);
+            Log(L"taskbar unpin " + Hex(hr) + L", still there " + std::to_wstring(t.Pinned()));
+            return;
+        }
+        HRESULT hr = t.list->Modify(nullptr, t.id, Explorer);
+        // newer builds say ok and do nothing
+        if (!t.Pinned() && aumid.empty())
+        {
+            Log(L"taskbar pin " + Hex(hr) + L", trying with the link");
+            winrt::com_ptr<IShellLinkW> link;
+            if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(link.put()))) && SUCCEEDED(link.as<IPersistFile>()->Load(path.c_str(), STGM_READ)))
+                hr = t.list->PinShellLink(DisplayName(path).c_str(), link.get());
+        }
+        Log(L"taskbar pin " + Hex(hr) + L", there " + std::to_wstring(t.Pinned()));
     }
 
     void UninstallPackage(std::wstring const& family)

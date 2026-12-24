@@ -25,6 +25,7 @@ namespace winrt::Startify::implementation
         st::TranslateTree(Rail());
         st::TranslateMenu(RootMenu().Items());
         st::TranslateMenu(AppMenu().Items());
+        for (auto const& m : { RootMenu(), AppMenu(), UserMenu(), PowerMenu() }) m.SystemBackdrop(st::FlyoutBackdrop());
         for (auto const& b : RailItems().Children())
         {
             auto text = b.as<Controls::Button>().Content().as<Controls::StackPanel>().Children().GetAt(1).as<Controls::TextBlock>().Text();
@@ -126,6 +127,7 @@ namespace winrt::Startify::implementation
         st::g_options.accent = Windows::UI::ViewManagement::UISettings().GetColorValue(l.light && !l.accent ? Windows::UI::ViewManagement::UIColorType::Accent : Windows::UI::ViewManagement::UIColorType::AccentLight2);
         // accent is always dark enough for white text
         RequestedTheme(l.light && !l.accent ? ElementTheme::Light : ElementTheme::Dark);
+        st::FlyoutAcrylic::light = l.light && !l.accent;
         acrylic->Tint(l.light, l.accent, l.accentDark);
         Acrylic().Visibility(l.transparency ? Visibility::Visible : Visibility::Collapsed);
         Solid().Visibility(l.transparency ? Visibility::Collapsed : Visibility::Visible);
@@ -214,7 +216,7 @@ namespace winrt::Startify::implementation
 
     double StartMenu::WidthWith(int cols) const
     {
-        return TilesVisible() ? TilesLeft() + st::GroupsPanel::WidthFor(cols) + 16 : 324;
+        return TilesVisible() ? TilesLeft() + st::GroupsPanel::WidthFor(cols) + 16 : 332;
     }
 
     StartMenu::Area StartMenu::Layout(double w, double h)
@@ -686,9 +688,10 @@ namespace winrt::Startify::implementation
         e.Handled(true);
         picked = i->app;
         pickedRow = o.as<FrameworkElement>();
-        bool packaged = !picked->aumid.empty();
-        AdminItem().Visibility(packaged ? Visibility::Collapsed : Visibility::Visible);
-        LocationItem().Visibility(packaged ? Visibility::Collapsed : Visibility::Visible);
+        FillMore(picked->path, picked->family, picked->aumid, TaskbarItem(), TaskbarIcon(), AdminItem(), LocationItem(), AppSettingsItem(), ReviewItem());
+        bool pinned = store.Find(*picked) != nullptr;
+        PinItem().Text(st::Tr(pinned ? L"Unpin from Start" : L"Pin to Start"));
+        PinIcon().Glyph(pinned ? L"\uE77A" : L"\uE718");
         PinItem().Visibility(showTiles ? Visibility::Visible : Visibility::Collapsed);
         Controls::Primitives::FlyoutShowOptions opt;
         wf::Point p;
@@ -699,15 +702,86 @@ namespace winrt::Startify::implementation
     void StartMenu::Pin_Click(Object const&, RoutedEventArgs const&)
     {
         if (!picked) return;
+        if (auto t = store.Find(*picked)) Unpin(t);
+        else PinLast(*picked);
+    }
+
+    void StartMenu::PinLast(st::App const& app)
+    {
         auto last = store.groups.empty() ? nullptr : store.groups.back();
-        if (store.Pin(*picked, last, last ? (int)last->tiles.size() : 0))
+        if (!store.Pin(app, last, last ? (int)last->tiles.size() : 0)) return;
+        RebuildTiles();
+        Host::Get().Place();
+    }
+
+    // "pin to start" in explorer and everywhere else in windows
+    void StartMenu::SystemPins(std::vector<std::wstring> const& added, std::vector<std::wstring> const& removed)
+    {
+        auto find = [&](std::wstring const& id) -> st::AppPtr
         {
-            RebuildTiles();
-            Host::Get().Place();
+            for (auto& a : apps)
+            {
+                if (!a->folder && st::Same(a->Id(), id)) return a;
+                for (auto& c : a->children) if (st::Same(c->Id(), id)) return c;
+            }
+            // pinning an exe makes a shortcut a moment before, the list may not have it yet
+            return st::AppFromFile(id);
+        };
+        for (auto& id : added)
+        {
+            auto a = find(id);
+            st::Log(L"windows pinned " + id + (a ? L"" : L", no idea what it is"));
+            if (a) PinLast(*a);
+        }
+        for (auto& id : removed)
+        {
+            st::App a;
+            (id.find(L'!') != std::wstring::npos && id.find(L'\\') == std::wstring::npos ? a.aumid : a.path) = id;
+            st::Log(L"windows unpinned " + id);
+            if (auto t = store.Find(a)) Unpin(t);
         }
     }
 
     void StartMenu::Admin_Click(Object const&, RoutedEventArgs const&) { if (picked) Launch(picked->path, picked->aumid, true); }
+    void StartMenu::Taskbar_Click(Object const&, RoutedEventArgs const&) { if (picked) st::ToggleTaskbar(picked->path, picked->aumid); }
+    void StartMenu::Review_Click(Object const&, RoutedEventArgs const&) { if (picked) OpenPlace(L"ms-windows-store://review/?PFN=" + picked->family); }
+    void StartMenu::AppSettings_Click(Object const&, RoutedEventArgs const&) { OpenPlace(L"ms-settings:appsfeatures"); }
+
+    // tiles and the list have the same "more"
+    void StartMenu::FillMore(std::wstring const& path, std::wstring const& family, std::wstring const& aumid, Controls::MenuFlyoutItem const& taskbar, Controls::FontIcon const& icon,
+        UIElement const& admin, UIElement const& location, UIElement const& settings, UIElement const& review)
+    {
+        auto show = [](UIElement const& e, bool on) { e.Visibility(on ? Visibility::Visible : Visibility::Collapsed); };
+        bool packaged = !aumid.empty() || !family.empty();
+        bool pinned = st::OnTaskbar(path, aumid);
+        taskbar.Text(st::Tr(pinned ? L"Unpin from taskbar" : L"Pin to taskbar"));
+        icon.Glyph(pinned ? L"\uE77A" : L"\uE718");
+        show(admin, !packaged);
+        show(location, !packaged);
+        show(settings, packaged);
+        show(review, st::FromStore(family));
+    }
+
+    // same switches as the real one, hibernate is off there until someone turns it on in power options
+    void StartMenu::PowerMenu_Opening(Object const&, Object const&)
+    {
+        SYSTEM_POWER_CAPABILITIES c{};
+        GetPwrCapabilities(&c);
+        auto on = [](const wchar_t* name, DWORD v)
+        {
+            for (auto key : { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FlyoutMenuSettings", L"SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer" })
+            {
+                DWORD size = sizeof(v);
+                RegGetValueW(HKEY_LOCAL_MACHINE, key, name, RRF_RT_REG_DWORD, nullptr, &v, &size);
+            }
+            return v != 0;
+        };
+        bool sleep = (c.SystemS1 || c.SystemS2 || c.SystemS3 || c.AoAc) && on(L"ShowSleepOption", 1);
+        bool hibernate = c.SystemS4 && c.HiberFilePresent && on(L"ShowHibernateOption", 0);
+        SleepItem().Visibility(sleep ? Visibility::Visible : Visibility::Collapsed);
+        HibernateItem().Visibility(hibernate ? Visibility::Visible : Visibility::Collapsed);
+    }
+
     void StartMenu::Location_Click(Object const&, RoutedEventArgs const&) { if (picked) ShowLocation(picked->path); }
     void StartMenu::Uninstall_Click(Object const&, RoutedEventArgs const&) { if (picked) Uninstall(picked->title, picked->family, pickedRow ? pickedRow : AppList().as<FrameworkElement>()); }
 
@@ -747,6 +821,7 @@ namespace winrt::Startify::implementation
         box.RequestedTheme(ActualTheme());
         for (UIElement e : { title.as<UIElement>(), text.as<UIElement>(), go.as<UIElement>() }) box.Children().Append(e);
         Controls::Flyout f;
+        f.SystemBackdrop(st::FlyoutBackdrop());
         f.Content(box);
         f.Placement(Controls::Primitives::FlyoutPlacementMode::Bottom);
         go.Click([f, family](auto&&, auto&&)
@@ -760,21 +835,40 @@ namespace winrt::Startify::implementation
 
     // ---- tiles
 
+    // touches only what changed, anything taken out and put back blinks
+    static void Sync(Controls::UIElementCollection const& now, std::vector<UIElement> const& want)
+    {
+        for (uint32_t i = now.Size(); i-- > 0;)
+            if (std::find(want.begin(), want.end(), now.GetAt(i)) == want.end()) now.RemoveAt(i);
+        for (uint32_t i = 0; i < want.size(); i++)
+        {
+            if (i < now.Size() && now.GetAt(i) == want[i]) continue;
+            // this one goes further down, its turn comes later
+            if (i + 1 < now.Size() && now.GetAt(i + 1) == want[i]) { now.RemoveAt(i); continue; }
+            uint32_t at;
+            if (now.IndexOf(want[i], at)) now.RemoveAt(at);
+            now.InsertAt(i, want[i]);
+        }
+    }
+
     void StartMenu::RebuildTiles()
     {
         store.DropEmpty();
-        for (auto& g : groups) g->panel->Children().Clear();
-        board->Children().Clear();
-
         std::vector<com_ptr<TileGroupControl>> old = std::move(groups);
         std::map<st::Tile*, com_ptr<TileControl>> kept;
+        std::vector<std::vector<UIElement>> want;
+        std::vector<UIElement> boards;
         groups.clear();
         for (auto& g : store.groups)
         {
             com_ptr<TileGroupControl> gc;
             for (auto& o : old) if (o->group == g) gc = o;
-            if (!gc) gc = make_self<TileGroupControl>();
-            gc->Attach(g);
+            if (!gc)
+            {
+                gc = make_self<TileGroupControl>();
+                gc->Attach(g);
+            }
+            auto& mine = want.emplace_back();
             for (auto& t : g->tiles)
             {
                 auto it = tiles.find(t.get());
@@ -786,12 +880,26 @@ namespace winrt::Startify::implementation
                     tc->PlayLive(st::g_options.visible && st::g_options.live);
                 }
                 kept[t.get()] = tc;
-                gc->panel->Children().Append(tc.as<UIElement>());
+                mine.push_back(tc.as<UIElement>());
             }
-            gc->panel->InvalidateMeasure();
-            board->Children().Append(gc.as<UIElement>());
+            boards.push_back(gc.as<UIElement>());
             groups.push_back(gc);
         }
+        // everyone lets go first, a tile cant have two parents when it moves to another group
+        for (auto& o : old)
+        {
+            auto at = std::find(groups.begin(), groups.end(), o);
+            auto c = o->panel->Children();
+            if (at == groups.end()) { c.Clear(); continue; }
+            auto& mine = want[at - groups.begin()];
+            for (uint32_t i = c.Size(); i-- > 0;) if (std::find(mine.begin(), mine.end(), c.GetAt(i)) == mine.end()) c.RemoveAt(i);
+        }
+        for (size_t i = 0; i < groups.size(); i++)
+        {
+            Sync(groups[i]->panel->Children(), want[i]);
+            groups[i]->panel->InvalidateMeasure();
+        }
+        Sync(board->Children(), boards);
         tiles = std::move(kept);
         board->InvalidateMeasure();
     }

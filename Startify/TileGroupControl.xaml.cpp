@@ -14,6 +14,7 @@ namespace winrt::Startify::implementation
     {
         TileGroupControlT::InitializeComponent();
         st::TranslateMenu(GroupMenu().Items());
+        GroupMenu().SystemBackdrop(st::FlyoutBackdrop());
         panel = make_self<st::TilePanel>();
         auto p = panel.as<Controls::Panel>();
         Media::Animation::TransitionCollection moves;

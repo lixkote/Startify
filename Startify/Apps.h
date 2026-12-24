@@ -5,6 +5,9 @@ namespace st
 {
     // background thread
     std::vector<AppPtr> FindApps();
+    AppPtr AppFromFile(std::wstring const& path);
+    // tells what got pinned or unpinned in the real start menu. ids like in App::Id
+    void WatchSystemPins(std::function<void(std::vector<std::wstring>, std::vector<std::wstring>)> changed);
     std::wstring Letter(std::wstring_view title);
     std::vector<std::filesystem::path> StartFolders();
 
@@ -20,6 +23,10 @@ namespace st
     void ShowInExplorer(std::wstring const& path);
     // false when windows cant open it as a picture
     bool PictureSize(std::filesystem::path const& file, UINT& w, UINT& h);
+    bool FromStore(std::wstring const& family);
+    // ui thread, taskband pin wants an sta
+    bool OnTaskbar(std::wstring const& path, std::wstring const& aumid);
+    void ToggleTaskbar(std::wstring const& path, std::wstring const& aumid);
     void UninstallPackage(std::wstring const& family);
 
     // most used, explorers own counters plus whatever got launched from here

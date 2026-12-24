@@ -71,6 +71,17 @@ namespace st
         void Apply();
     };
 
+    // for menus. one for all of them, submenus come as more targets
+    struct FlyoutAcrylic : muxm::SystemBackdropT<FlyoutAcrylic>
+    {
+        static inline bool light = false;
+        void OnTargetConnected(winrt::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop const& target, mux::XamlRoot const& root);
+        void OnTargetDisconnected(winrt::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop const& target);
+
+    private:
+        std::map<void*, winrt::Microsoft::UI::Composition::SystemBackdrops::DesktopAcrylicController> all;
+    };
+
     // makes the window itself see through
     struct ClearBackdrop : muxm::SystemBackdropT<ClearBackdrop>
     {
