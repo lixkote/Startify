@@ -81,7 +81,7 @@ jobs:
           $v = [regex]::Match((Get-Content Installer\setup.iss -Raw), 'MyAppVersion "(.+?)"').Groups[1].Value
           $exe = (Get-Item Installer\Output\*.exe).FullName
           $r = gh release list --limit 50 --json tagName,isDraft | ConvertFrom-Json | Where-Object tagName -eq $v
-          if (!$r) { gh release create $v $exe --draft --target main --title $v --notes "Rewritten from scratch in C++ and WinUI 3. No .NET needed anymore." }
+          if (!$r) { gh release create $v $exe --draft --target main --title $v --notes-file Installer\notes.md }
           elseif ($r.isDraft) { gh release upload $v $exe --clobber }
           else { "$v is already out"; exit 0 }
           if ($LASTEXITCODE) { exit 1 }

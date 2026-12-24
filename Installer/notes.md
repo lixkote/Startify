@@ -1,0 +1,8 @@
+- Context menus like in Windows 10: tile sizes, pin to taskbar, More
+- "Pin to Start" in Windows pins to Startify too
+- App list can be hidden behind a button, like in Windows 10
+- Works with the taskbar on any edge of the screen
+- New letter grid, better Windows 10 glow, tiles don't blink when you pin something
+- Typing in the menu opens search on the same monitor and doesn't mix up letters
+- Apps start in the right folder, small tiles are no longer live
+- Lots of smaller spacing and animation fixes
