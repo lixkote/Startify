@@ -564,20 +564,20 @@ namespace st::hover
 
     // ---- whole board
 
-    constexpr double RevealRadius = 110;
+    constexpr double RevealRadius = 70, ShineRadius = 100;
 
     struct Stop { float at; BYTE alpha; };
 
     // the brush doesnt notice a color changed later, so another look needs another brush
-    static muxm::Brush Spot(muxm::Brush const& now, wf::Point p, BYTE shade, std::initializer_list<Stop> look)
+    static muxm::Brush Spot(muxm::Brush const& now, wf::Point p, double radius, BYTE shade, std::initializer_list<Stop> look)
     {
         auto b = now.try_as<muxm::RadialGradientBrush>();
         if (!b || b.GradientStops().GetAt(0).Color() != Color{ look.begin()->alpha, shade, shade, shade })
         {
             b = muxm::RadialGradientBrush();
             b.MappingMode(muxm::BrushMappingMode::Absolute);
-            b.RadiusX(RevealRadius);
-            b.RadiusY(RevealRadius);
+            b.RadiusX(radius);
+            b.RadiusY(radius);
             for (auto& l : look)
             {
                 muxm::GradientStop s;
@@ -605,11 +605,12 @@ namespace st::hover
         bool over = p.X >= 0 && p.Y >= 0 && p.X < t.ActualWidth() && p.Y < t.ActualHeight();
         BYTE shade = t.ActualTheme() == ElementTheme::Light ? 0 : 255;
         auto edge = t.Edge().BorderBrush();
-        auto lit = over ? Spot(edge, p, shade, { { 0, 168 }, { 1, 139 } }) : Spot(edge, p, shade, { { 0, 50 }, { 1, 0 } });
+        auto lit = over ? Spot(edge, p, RevealRadius, shade, { { 0, 168 }, { 0.25f, 168 }, { 0.45f, 162 }, { 0.62f, 153 }, { 0.8f, 146 }, { 1, 139 } })
+            : Spot(edge, p, RevealRadius, shade, { { 0, 64 }, { 0.25f, 63 }, { 0.45f, 46 }, { 0.62f, 31 }, { 0.77f, 20 }, { 0.9f, 9 }, { 1, 0 } });
         if (lit != edge) t.Edge().BorderBrush(lit);
         auto inside = t.Shine().Background();
         muxm::Brush glow{ nullptr };
-        if (over) glow = Spot(inside, p, shade, { { 0, 26 }, { 0.3f, 24 }, { 0.65f, 15 }, { 1, 0 } });
+        if (over) glow = Spot(inside, p, ShineRadius, shade, { { 0, 25 }, { 0.3f, 24 }, { 0.64f, 18 }, { 0.82f, 11 }, { 0.92f, 5 }, { 1, 0 } });
         if (glow != inside) t.Shine().Background(glow);
     }
 
