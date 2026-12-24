@@ -660,7 +660,70 @@ namespace st
         all.clear();
     }
 
-    static void HandOver(HANDLE hooked)
+    // win+s always opens on the main monitor, so move it over to where the menu was.
+    // its frame gets hidden too, thats the outline around it
+    struct Mover
+    {
+        HMONITOR to = nullptr;
+        HWND window = nullptr;
+        RECT home{};
+        bool said = false;
+
+        static bool Shown(HWND h)
+        {
+            DWORD cloaked = 0;
+            DwmGetWindowAttribute(h, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
+            return IsWindowVisible(h) && !cloaked;
+        }
+
+        // same distance from the closer edge, or centered if it was
+        static LONG Along(LONG a, LONG b, LONG from0, LONG from1, LONG to0, LONG to1)
+        {
+            LONG before = a - from0, after = from1 - b, size = b - a;
+            if (std::abs(before - after) < 40) return (to0 + to1 - size) / 2;
+            return before < after ? to0 + before : to1 - after - size;
+        }
+
+        void Move(HWND h)
+        {
+            RECT r{};
+            MONITORINFO a{ sizeof(a) }, b{ sizeof(b) };
+            HMONITOR from = MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST);
+            if (!GetWindowRect(h, &r) || IsRectEmpty(&r)) return;
+            HRESULT border = S_FALSE;
+            if (!said)
+            {
+                COLORREF none = DWMWA_COLOR_NONE;
+                border = DwmSetWindowAttribute(h, DWMWA_BORDER_COLOR, &none, sizeof(none));
+            }
+            bool wrong = to && from != to && GetMonitorInfoW(from, &a) && GetMonitorInfoW(to, &b);
+            BOOL ok = TRUE;
+            DWORD error = 0;
+            if (wrong)
+            {
+                if (!window) { window = h; home = r; }
+                LONG x = Along(r.left, r.right, a.rcWork.left, a.rcWork.right, b.rcWork.left, b.rcWork.right);
+                LONG y = Along(r.top, r.bottom, a.rcWork.top, a.rcWork.bottom, b.rcWork.top, b.rcWork.bottom);
+                ok = SetWindowPos(h, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+                error = ok ? 0 : GetLastError();
+            }
+            if (!said)
+                Log(L"search at " + std::to_wstring(r.left) + L"," + std::to_wstring(r.top) + L" " + std::to_wstring(r.right - r.left) + L"x" + std::to_wstring(r.bottom - r.top)
+                    + L", wrong monitor " + std::to_wstring(wrong) + L", move " + std::to_wstring(ok) + L" err " + std::to_wstring(error) + L", border " + std::to_wstring(border));
+            said = true;
+        }
+
+        // back where windows left it once its closed, so it doesnt get confused next time
+        void GoHome()
+        {
+            if (!window) return;
+            while (IsWindow(window) && Shown(window)) Sleep(100);
+            std::lock_guard lock(typedLock);
+            if (!handing && IsWindow(window)) SetWindowPos(window, nullptr, home.left, home.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    };
+
+    static void HandOver(HANDLE hooked, Mover& mover)
     {
         heldBack.clear();
         HHOOK hook = SetWindowsHookExW(WH_KEYBOARD_LL, HoldKeys, GetModuleHandleW(nullptr), 0);
@@ -682,10 +745,16 @@ namespace st
         {
             Pump(15);
             HWND s = SearchWindow();
+            if (s) mover.Move(s);
             there = s && GetForegroundWindow() == s;
         }
         // its box takes the focus a bit after the window
-        if (there) Pump(150);
+        if (there)
+            for (int i = 0; i < 10; i++)
+            {
+                Pump(15);
+                if (HWND s = SearchWindow()) mover.Move(s);
+            }
         else Log(L"search didnt show up");
 
         for (bool first = true;; first = false)
@@ -723,7 +792,13 @@ namespace st
         winrt::handle hooked{ CreateEventW(nullptr, TRUE, FALSE, nullptr) };
         HANDLE copy = nullptr;
         DuplicateHandle(GetCurrentProcess(), hooked.get(), GetCurrentProcess(), &copy, 0, FALSE, DUPLICATE_SAME_ACCESS);
-        std::thread([copy] { HandOver(copy); CloseHandle(copy); }).detach();
+        std::thread([copy, where = monitor]
+        {
+            Mover mover{ where };
+            HandOver(copy, mover);
+            CloseHandle(copy);
+            mover.GoHome();
+        }).detach();
         // hide only when the keys are held, otherwise the next letter lands in the window under us
         WaitForSingleObject(hooked.get(), 200);
         Close(true);

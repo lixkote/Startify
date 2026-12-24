@@ -80,6 +80,10 @@ namespace winrt::Startify::implementation
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 {
+    // everything we start gets our folder, explorer has system32 there
+    wchar_t sys[MAX_PATH]{};
+    if (GetSystemDirectoryW(sys, MAX_PATH)) SetCurrentDirectoryW(sys);
+
     if (HasArg(L"--exit"))
     {
         Signal(ExitSignal);
