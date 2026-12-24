@@ -66,6 +66,7 @@ namespace winrt::Startify::implementation
         void TilesArea_DragOver(Object const&, mux::DragEventArgs const&);
         void TilesArea_Drop(Object const&, mux::DragEventArgs const&);
         void Hamburger_Click(Object const&, mux::RoutedEventArgs const&);
+        void View_Click(Object const&, mux::RoutedEventArgs const&);
         void Place_Click(Object const&, mux::RoutedEventArgs const&);
         void Pin_Click(Object const&, mux::RoutedEventArgs const&);
         void Admin_Click(Object const&, mux::RoutedEventArgs const&);
@@ -95,7 +96,12 @@ namespace winrt::Startify::implementation
         winrt::event_token resizeFrame{};
         st::Look look;
         com_ptr<st::MenuAcrylic> acrylic;
-        double TilesLeft() const { return showList ? 324 : 60; }
+        double TilesLeft() const { return showList ? 324 : 66; }
+        // hidden app list: the bar switches between tiles and apps
+        bool views = false, appsView = false;
+        void PickView();
+        void SwitchView(bool toApps);
+        void MovePill(bool animate);
         bool TilesVisible() const;
         double WidthWith(int cols) const;
         void HookGrip(mux::Controls::Border const& grip, bool x, bool y);
@@ -106,6 +112,7 @@ namespace winrt::Startify::implementation
         bool loading = false, reloadAgain = false, appsStale = false;
         wf::Collections::IObservableVector<Object> rows{ nullptr };
         std::map<std::wstring, Startify::AppItem> headers;
+        Startify::AppItem recentHeader{ nullptr };
         mux::FrameworkElement pickedRow{ nullptr };
         st::AppPtr picked;          // context menu or drag
         void BuildRows();

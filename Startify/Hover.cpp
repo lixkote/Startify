@@ -569,8 +569,13 @@ namespace st::hover
     {
         bool near_ = p.X > -RevealRadius && p.Y > -RevealRadius && p.X < t.ActualWidth() + RevealRadius && p.Y < t.ActualHeight() + RevealRadius;
         if (!near_) { t.Edge().BorderBrush(nullptr); return; }
+        // picked from a w10 screenshot. the one under the mouse has the whole frame, others only catch some light
+        bool over = p.X >= 0 && p.Y >= 0 && p.X < t.ActualWidth() && p.Y < t.ActualHeight();
+        BYTE v = t.ActualTheme() == ElementTheme::Light ? 0 : 255;
+        Color ink[] = { { (BYTE)(over ? 168 : 50), v, v, v }, { (BYTE)(over ? 139 : 0), v, v, v } };
         auto b = t.Edge().BorderBrush().try_as<muxm::RadialGradientBrush>();
-        if (!b)
+        // it doesnt notice a color changed later, so another state needs another brush
+        if (!b || b.GradientStops().GetAt(0).Color() != ink[0])
         {
             b = muxm::RadialGradientBrush();
             b.MappingMode(muxm::BrushMappingMode::Absolute);
@@ -579,16 +584,15 @@ namespace st::hover
             for (int i = 0; i < 2; i++)
             {
                 muxm::GradientStop s;
+                s.Color(ink[i]);
                 s.Offset(i);
                 b.GradientStops().Append(s);
             }
+            b.Center(p);
+            b.GradientOrigin(p);
             t.Edge().BorderBrush(b);
+            return;
         }
-        // picked from a w10 screenshot. the one under the mouse has the whole frame, others only catch some light
-        bool over = p.X >= 0 && p.Y >= 0 && p.X < t.ActualWidth() && p.Y < t.ActualHeight();
-        BYTE v = t.ActualTheme() == ElementTheme::Light ? 0 : 255;
-        b.GradientStops().GetAt(0).Color({ (BYTE)(over ? 168 : 50), v, v, v });
-        b.GradientStops().GetAt(1).Color({ (BYTE)(over ? 139 : 0), v, v, v });
         b.Center(p);
         b.GradientOrigin(p);
     }

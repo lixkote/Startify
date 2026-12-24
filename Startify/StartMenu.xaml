@@ -112,9 +112,10 @@
                         </ListView.ItemContainerTransitions>
                     </ListView>
                     <Grid x:Name="LetterArea" Visibility="Collapsed" Background="Transparent" Tapped="LetterArea_Tapped">
-                        <VariableSizedWrapGrid x:Name="Letters" Orientation="Horizontal" ItemWidth="48" ItemHeight="48"
-                                               MaximumRowsOrColumns="5" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        </VariableSizedWrapGrid>
+                        <ScrollViewer>
+                            <VariableSizedWrapGrid x:Name="Letters" Orientation="Horizontal" ItemWidth="52" ItemHeight="54"
+                                                   MaximumRowsOrColumns="4" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </ScrollViewer>
                     </Grid>
                 </Grid>
 
@@ -141,6 +142,18 @@
                                 <TextBlock Text="START" Style="{StaticResource RailText}" FontWeight="SemiBold" />
                             </StackPanel>
                         </Button>
+                        <!-- only with the hidden app list. looks like the one in task manager -->
+                        <Grid x:Name="Views" Visibility="Collapsed">
+                            <Grid.RowDefinitions><RowDefinition Height="48" /><RowDefinition Height="48" /></Grid.RowDefinitions>
+                            <Border x:Name="ViewPlate" Margin="7" CornerRadius="5" Background="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                            <Button x:Name="TilesViewButton" Style="{StaticResource RailButton}" Click="View_Click">
+                                <StackPanel Orientation="Horizontal"><FontIcon Glyph="&#xF246;" FontSize="16" Width="48" /><TextBlock Text="Pinned tiles" Style="{StaticResource RailText}" /></StackPanel>
+                            </Button>
+                            <Button x:Name="AppsViewButton" Grid.Row="1" Style="{StaticResource RailButton}" Click="View_Click">
+                                <StackPanel Orientation="Horizontal"><FontIcon Glyph="&#xE71D;" FontSize="16" Width="48" /><TextBlock Text="All apps" Style="{StaticResource RailText}" /></StackPanel>
+                            </Button>
+                            <Border x:Name="ViewPill" Grid.RowSpan="2" Width="3" Height="16" Margin="7,16,0,0" CornerRadius="1.5" HorizontalAlignment="Left" VerticalAlignment="Top" Background="{ThemeResource AccentFillColorDefaultBrush}" IsHitTestVisible="False" />
+                        </Grid>
                     </StackPanel>
                     <StackPanel x:Name="RailItems" VerticalAlignment="Bottom">
                         <Button x:Name="UserButton" Style="{StaticResource RailButton}">

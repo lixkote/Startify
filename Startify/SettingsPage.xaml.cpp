@@ -103,9 +103,9 @@ namespace winrt::Startify::implementation
                 t.Toggled([key](Object const& s, auto&&) { Save(key, s.as<Controls::ToggleSwitch>().IsOn() ? L"true" : L"false"); });
             }
         }
-        for (auto [box, key] : { std::pair{ HoverBox(), L"HoverEffect" }, std::pair{ ColorsBox(), L"RainbowColors" } })
+        for (auto [box, key] : { std::pair{ HoverBox(), L"HoverEffect" }, std::pair{ ColorsBox(), L"RainbowColors" }, std::pair{ AppListBox(), L"AppList" } })
         {
-            std::wstring now = Config::Get().Text(key);
+            std::wstring now = box == AppListBox() ? Config::Get().AppList() : Config::Get().Text(key);
             for (auto const& i : box.Items())
                 if (st::Same(unbox_value<hstring>(i.as<FrameworkElement>().Tag()), now)) box.SelectedItem(i);
             box.SelectionChanged([key = std::wstring(key)](Object const& s, auto&&)

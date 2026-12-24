@@ -172,6 +172,13 @@ namespace st
         return r;
     }
 
+    std::wstring Config::AppList() const
+    {
+        auto v = Text(L"AppList");
+        // used to be just on or off
+        return !v.empty() ? v : Flag(L"ShowAppList") ? L"Visible" : L"Off";
+    }
+
     bool Config::Flag(std::wstring_view key) const { return Same(Text(key), L"true"); }
     double Config::Number(std::wstring_view key) const { return _wtof(Text(key).c_str()); }
 
@@ -317,7 +324,13 @@ namespace st
             { L"Name group", L"Nazwij grupę" },
             { L"Menu", L"Menu" },
             { L"Show tiles", L"Pokazuj kafelki" },
-            { L"Show app list", L"Pokazuj listę aplikacji" },
+            { L"App list", L"Lista aplikacji" },
+            { L"Hidden one opens with a button on the left bar", L"Ukrytą otwiera przycisk na lewym pasku" },
+            { L"Visible", L"Widoczna" },
+            { L"Hidden", L"Ukryta" },
+            { L"Disabled", L"Wyłączona" },
+            { L"Pinned tiles", L"Przypięte kafelki" },
+            { L"All apps", L"Wszystkie aplikacje" },
             { L"Show more tiles in a column", L"Więcej kafelków w kolumnie" },
             { L"Show recently added apps", L"Pokazuj ostatnio dodane aplikacje" },
             { L"Hide apps from the list", L"Ukryj aplikacje na liście" },

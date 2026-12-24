@@ -33,6 +33,11 @@ namespace winrt::Startify::implementation
             Automation::AutomationProperties::SetName(b, text);
         }
         Automation::AutomationProperties::SetName(HamburgerButton(), st::Tr(L"Expand"));
+        for (auto const& [b, name] : { std::pair{ TilesViewButton(), L"Pinned tiles" }, std::pair{ AppsViewButton(), L"All apps" } })
+        {
+            Controls::ToolTipService::SetToolTip(b, box_value(st::Tr(name)));
+            Automation::AutomationProperties::SetName(b, st::Tr(name));
+        }
         LoadUser();
 
         acrylic = make_self<st::MenuAcrylic>();
@@ -145,9 +150,7 @@ namespace winrt::Startify::implementation
         int cells = st::g_options.cells;
         st::g_options.Load();
         docked = c.Flag(L"DockedDesign");
-        showList = c.Flag(L"ShowAppList");
-        showTiles = c.Flag(L"DisplayTiles");
-        if (!showList && !showTiles) showList = true;
+        PickView();
         columns = std::max(1, (int)c.Number(L"MenuColumns"));
         height = c.Number(L"MenuHeight");
 
@@ -167,7 +170,6 @@ namespace winrt::Startify::implementation
         for (auto& [key, b] : buttons) b.Visibility(c.Flag(key) ? Visibility::Visible : Visibility::Collapsed);
 
         surface->Use(st::hover::SurfaceMode());
-        ListArea().Visibility(showList ? Visibility::Visible : Visibility::Collapsed);
         for (auto& [k, t] : tiles)
         {
             st::hover::Reset(*t);
@@ -175,6 +177,76 @@ namespace winrt::Startify::implementation
         }
         if (cells != st::g_options.cells) for (auto& g : groups) g->panel->InvalidateMeasure();
         BuildRows();
+    }
+
+    void StartMenu::PickView()
+    {
+        auto& c = st::Config::Get();
+        auto list = c.AppList();
+        bool on = c.Flag(L"DisplayTiles");
+        views = on && st::Same(list, L"Hidden");
+        if (!views) appsView = false;
+        showTiles = views ? !appsView : on;
+        showList = views ? appsView : !on || st::Same(list, L"Visible");
+        Views().Visibility(views ? Visibility::Visible : Visibility::Collapsed);
+        ListArea().Visibility(showList ? Visibility::Visible : Visibility::Collapsed);
+        MovePill(false);
+    }
+
+    void StartMenu::MovePill(bool animate)
+    {
+        Controls::Grid::SetRow(ViewPlate(), appsView ? 1 : 0);
+        auto v = Hosting::ElementCompositionPreview::GetElementVisual(ViewPill());
+        Hosting::ElementCompositionPreview::SetIsTranslationEnabled(ViewPill(), true);
+        float to = appsView ? 48.0f : 0.0f;
+        auto c = v.Compositor();
+        auto ease = c.CreateCubicBezierEasingFunction({ 0.1f, 0.9f }, { 0.2f, 1 });
+        auto t = c.CreateVector3KeyFrameAnimation(), s = c.CreateVector3KeyFrameAnimation();
+        bool move = animate && st::g_options.animations;
+        // stretches over both and then lets go of the old one, like navigationview
+        if (move)
+        {
+            t.InsertKeyFrame(0, { 0, 48 - to, 0 });
+            t.InsertKeyFrame(0.4f, { 0, 0, 0 }, ease);
+            s.InsertKeyFrame(0, { 1, 1, 1 });
+            s.InsertKeyFrame(0.4f, { 1, 4, 1 }, ease);
+        }
+        t.InsertKeyFrame(1, { 0, to, 0 }, ease);
+        s.InsertKeyFrame(1, { 1, 1, 1 }, ease);
+        t.Duration(std::chrono::milliseconds(move ? 400 : 1));
+        s.Duration(t.Duration());
+        v.StartAnimation(L"Translation", t);
+        v.StartAnimation(L"Scale", s);
+    }
+
+    void StartMenu::View_Click(Object const& s, RoutedEventArgs const&) { SwitchView(s == AppsViewButton()); }
+
+    void StartMenu::SwitchView(bool toApps)
+    {
+        OpenRail(false);
+        if (toApps == appsView) return;
+        appsView = toApps;
+        CancelDrag();
+        surface->Stop();
+        ShowLetters(false);
+        PickView();
+        MovePill(true);
+        Host::Get().Place();
+        if (!st::g_options.animations) return;
+        auto what = toApps ? AppList().as<UIElement>() : BoardFade().as<UIElement>();
+        auto v = Hosting::ElementCompositionPreview::GetElementVisual(what);
+        Hosting::ElementCompositionPreview::SetIsTranslationEnabled(what, true);
+        auto c = v.Compositor();
+        auto o = c.CreateScalarKeyFrameAnimation();
+        o.InsertKeyFrame(0, 0);
+        o.InsertKeyFrame(1, 1);
+        o.Duration(std::chrono::milliseconds(180));
+        auto m = c.CreateVector3KeyFrameAnimation();
+        m.InsertKeyFrame(0, { 0, 32, 0 });
+        m.InsertKeyFrame(1, { 0, 0, 0 }, c.CreateCubicBezierEasingFunction({ 0.1f, 0.9f }, { 0.2f, 1 }));
+        m.Duration(std::chrono::milliseconds(300));
+        v.StartAnimation(L"Opacity", o);
+        v.StartAnimation(L"Translation", m);
     }
 
     void StartMenu::LoadUser()
@@ -216,6 +288,8 @@ namespace winrt::Startify::implementation
 
     double StartMenu::WidthWith(int cols) const
     {
+        // both views are the same size, otherwise it would jump around
+        if (views) return 66 + st::GroupsPanel::WidthFor(cols) + 16;
         return TilesVisible() ? TilesLeft() + st::GroupsPanel::WidthFor(cols) + 16 : 324;
     }
 
@@ -244,6 +318,7 @@ namespace winrt::Startify::implementation
 
         TilesArea().Visibility(TilesVisible() ? Visibility::Visible : Visibility::Collapsed);
         TilesArea().Margin({ TilesLeft() - 8, 0, 0, 0 });
+        ListArea().Width(views ? mw - 63 : 261);
         SurfacePanel().Margin(TilesArea().Margin());
         RightGrip().Visibility(TilesVisible() ? Visibility::Visible : Visibility::Collapsed);
         if (board->columns != columns)
@@ -375,6 +450,11 @@ namespace winrt::Startify::implementation
         MenuMove().Y(st::g_options.animations ? MenuRoot().Height() + 12 : 0);
         FoldRail();
         ShowLetters(false);
+        if (appsView)
+        {
+            appsView = false;
+            PickView();
+        }
         BuildRows();
         if (rows.Size()) AppList().ScrollIntoView(rows.GetAt(0));
         TilesArea().ChangeView(nullptr, 0.0, nullptr, true);
@@ -520,6 +600,7 @@ namespace winrt::Startify::implementation
             for (auto& f : a->children) flat.push_back(f);
         }
 
+        recentHeader = nullptr;
         if (c.Flag(L"ShowRecentlyAdded"))
         {
             auto recent = flat;
@@ -527,7 +608,7 @@ namespace winrt::Startify::implementation
             std::erase_if(recent, [&](auto& a) { return a->added < week; });
             std::sort(recent.begin(), recent.end(), [](auto& a, auto& b) { return a->added > b->added; });
             if (recent.size() > 3) recent.resize(3);
-            if (!recent.empty()) list.push_back(Row(AppItem::HeaderKind, nullptr, std::wstring(st::Tr(L"Recently added"))));
+            if (!recent.empty()) list.push_back(recentHeader = Row(AppItem::HeaderKind, nullptr, std::wstring(st::Tr(L"Recently added"))));
             for (auto& a : recent) list.push_back(Row(AppItem::AppKind, a, a->title));
         }
         if (c.Flag(L"ShowMostUsed") && look.trackApps)
@@ -654,27 +735,58 @@ namespace winrt::Startify::implementation
         if (was != on || !st::g_options.visible) Zoom(on);
         if (!on) return;
         Letters().Children().Clear();
-        std::vector<std::wstring> all = { L"&", L"#" };
-        for (wchar_t c = L'A'; c <= L'Z'; c++) all.push_back(std::wstring(1, c));
-        for (auto& [l, h] : headers) if (std::find(all.begin(), all.end(), l) == all.end()) all.push_back(l);
-        std::stable_sort(all.begin() + 2, all.end(), [](auto& a, auto& b) { return CompareStringEx(LOCALE_NAME_USER_DEFAULT, 0, a.c_str(), -1, b.c_str(), -1, nullptr, nullptr, 0) == CSTR_LESS_THAN; });
+        // whole alphabet of the system language, w10 took it from the same place
+        std::vector<std::wstring> all;
+        try
+        {
+            for (auto const& g : Windows::Globalization::Collation::CharacterGroupings())
+            {
+                std::wstring l(g.Label());
+                if (l.size() == 1 && std::find(all.begin(), all.end(), l) == all.end()) all.push_back(l);
+            }
+        }
+        catch (...) { st::LogError(L"alphabet"); }
+        if (all.size() < 10)
+        {
+            all = { L"&", L"#" };
+            for (wchar_t c = L'A'; c <= L'Z'; c++) all.push_back(std::wstring(1, c));
+        }
         auto style = Application::Current().Resources().Lookup(box_value(L"RailButton")).as<mux::Style>();
-        for (auto& l : all)
+        auto add = [&](Object const& what, Startify::AppItem const& to)
         {
             Controls::Button b;
             b.Style(style);
-            b.Width(48);
+            b.Width(52);
+            b.Height(54);
+            b.FontSize(20);
+            b.FontFamily(Media::FontFamily(L"Segoe UI Variable Display"));
             b.HorizontalContentAlignment(HorizontalAlignment::Center);
-            b.Content(box_value(hstring(l)));
-            b.IsEnabled(headers.count(l) != 0);
-            b.Click([this, l](auto&&, auto&&)
+            b.Content(what);
+            b.IsEnabled(to != nullptr);
+            b.Click([this, to](auto&&, auto&&)
             {
                 ShowLetters(false);
-                auto it = headers.find(l);
-                if (it != headers.end()) AppList().ScrollIntoView(it->second, Controls::ScrollIntoViewAlignment::Leading);
+                AppList().ScrollIntoView(to, Controls::ScrollIntoViewAlignment::Leading);
             });
             Letters().Children().Append(b);
+        };
+        auto icon = [](const wchar_t* glyph)
+        {
+            Controls::FontIcon i;
+            i.Glyph(glyph);
+            i.FontSize(20);
+            return i;
+        };
+        add(icon(L"\uE823"), recentHeader);
+        for (auto& l : all)
+        {
+            auto it = headers.find(l);
+            add(box_value(hstring(l)), it == headers.end() ? nullptr : it->second);
         }
+        // other alphabets sit under the globe
+        Startify::AppItem other{ nullptr };
+        for (auto& [l, h] : headers) if (!other && std::find(all.begin(), all.end(), l) == all.end()) other = h;
+        add(icon(L"\uE774"), other);
     }
 
     void StartMenu::LetterArea_Tapped(Object const&, Input::TappedRoutedEventArgs const&) { ShowLetters(false); }
@@ -692,7 +804,7 @@ namespace winrt::Startify::implementation
         bool pinned = store.Find(*picked) != nullptr;
         PinItem().Text(st::Tr(pinned ? L"Unpin from Start" : L"Pin to Start"));
         PinIcon().Glyph(pinned ? L"\uE77A" : L"\uE718");
-        PinItem().Visibility(showTiles ? Visibility::Visible : Visibility::Collapsed);
+        PinItem().Visibility(showTiles || views ? Visibility::Visible : Visibility::Collapsed);
         Controls::Primitives::FlyoutShowOptions opt;
         wf::Point p;
         if (e.TryGetPosition(AppList(), p)) opt.Position(wf::IReference<wf::Point>(p));

@@ -13,6 +13,7 @@ namespace st
         double Number(std::wstring_view key) const;
         // ids split with |, nothing in windows can have that in a name
         std::set<std::wstring> Hidden() const;
+        std::wstring AppList() const;   // Visible, Hidden (behind a button like w10) or Off
         void Set(std::vector<std::pair<std::wstring, std::wstring>> const& changes);
         void Load();
 

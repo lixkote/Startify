@@ -35,7 +35,17 @@
 
             <TextBlock Text="Menu" Style="{StaticResource Section}" />
             <Grid Style="{StaticResource Card}"><TextBlock Text="Show tiles" Style="{StaticResource Label}" /><ToggleSwitch Tag="DisplayTiles" /></Grid>
-            <Grid Style="{StaticResource Card}"><TextBlock Text="Show app list" Style="{StaticResource Label}" /><ToggleSwitch Tag="ShowAppList" /></Grid>
+            <Grid Style="{StaticResource Card}">
+                <StackPanel Margin="0,0,180,0" VerticalAlignment="Center">
+                    <TextBlock Text="App list" />
+                    <TextBlock Text="Hidden one opens with a button on the left bar" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+                <ComboBox x:Name="AppListBox" HorizontalAlignment="Right" VerticalAlignment="Center" MinWidth="160">
+                    <ComboBoxItem Tag="Visible" Content="Visible" />
+                    <ComboBoxItem Tag="Hidden" Content="Hidden" />
+                    <ComboBoxItem Tag="Off" Content="Disabled" />
+                </ComboBox>
+            </Grid>
             <Grid Style="{StaticResource Card}"><TextBlock Text="Show more tiles in a column" Style="{StaticResource Label}" /><ToggleSwitch Tag="MoreTiles" /></Grid>
             <Grid Style="{StaticResource Card}"><TextBlock Text="Show recently added apps" Style="{StaticResource Label}" /><ToggleSwitch Tag="ShowRecentlyAdded" /></Grid>
             <Grid Style="{StaticResource Card}"><TextBlock Text="Show most used apps" Style="{StaticResource Label}" /><ToggleSwitch Tag="ShowMostUsed" /></Grid>

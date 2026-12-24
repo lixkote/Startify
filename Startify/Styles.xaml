@@ -47,7 +47,7 @@
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
                                     <VisualState.Setters>
-                                        <Setter Target="Body.Opacity" Value="0.35" />
+                                        <Setter Target="Body.Opacity" Value="0.25" />
                                     </VisualState.Setters>
                                 </VisualState>
                             </VisualStateGroup>
