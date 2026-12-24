@@ -172,10 +172,23 @@ namespace st
 
     std::vector<AppPtr> FindApps()
     {
-        std::vector<AppPtr> found;
-        FindShortcuts(found);
-        try { FindPackages(found); }
-        catch (...) { LogError(L"packages"); }
+        ULONGLONG begin = GetTickCount64();
+        std::vector<AppPtr> found, store;
+        // packages are the slow half
+        std::thread packages([&store]
+        {
+            CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            try { FindPackages(store); }
+            catch (...) { LogError(L"packages"); }
+            CoUninitialize();
+        });
+        try { FindShortcuts(found); }
+        catch (...) { LogError(L"shortcuts"); }
+        ULONGLONG links = GetTickCount64() - begin;
+        packages.join();
+        found.insert(found.end(), store.begin(), store.end());
+        static bool once = (Log(L"app list took " + std::to_wstring(GetTickCount64() - begin) + L" ms, shortcuts " + std::to_wstring(links)), true);
+        (void)once;
         std::sort(found.begin(), found.end(), ByTitle);
         return found;
     }
@@ -275,6 +288,23 @@ namespace st
             }
         }).detach();
     }
+
+    static std::future<std::vector<AppPtr>> g_early;
+
+    void FindAppsEarly()
+    {
+        g_early = std::async(std::launch::async, []
+        {
+            CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            std::vector<AppPtr> found;
+            try { found = FindApps(); }
+            catch (...) { LogError(L"app list"); }
+            CoUninitialize();
+            return found;
+        });
+    }
+
+    std::vector<AppPtr> TakeEarly() { return g_early.valid() ? g_early.get() : std::vector<AppPtr>{}; }
 
     // # digits, & symbols, rest as is so Ż stays Ż
     std::wstring Letter(std::wstring_view title)

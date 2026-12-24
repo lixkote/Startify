@@ -33,6 +33,7 @@ namespace st
         HWND hwnd = nullptr;
         State state = State::Hidden;
         int run = 0;
+        HMONITOR early = nullptr;      // someone wanted it before it was ready
         bool ready = false;
         HMONITOR monitor = nullptr;
         ULONGLONG lostFocusAt = 0;

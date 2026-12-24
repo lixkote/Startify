@@ -545,7 +545,11 @@ namespace winrt::Startify::implementation
         {
             CoInitializeEx(nullptr, COINIT_MULTITHREADED);
             std::vector<st::AppPtr> found;
-            try { found = st::FindApps(); }
+            try
+            {
+                found = st::TakeEarly();
+                if (found.empty()) found = st::FindApps();
+            }
             catch (...) { st::LogError(L"app list"); }
             CoUninitialize();
             ui.TryEnqueue([weak, found]
@@ -555,9 +559,32 @@ namespace winrt::Startify::implementation
                 me->loading = false;
                 if (!found.empty()) me->apps = found;
                 me->BuildRows();
+                me->WaitForIcons();
                 if (std::exchange(me->reloadAgain, false)) me->ReloadApps();
             });
         }).detach();
+    }
+
+    // first time only: the menu stays hidden until the visible part of the list has its icons, but not forever
+    void StartMenu::WaitForIcons()
+    {
+        if (listReady || iconTimer) return;
+        iconTimer = DispatcherTimer();
+        iconTimer.Interval(std::chrono::milliseconds(20));
+        iconTimer.Tick([this, end = GetTickCount64() + 1000](auto&&, auto&&)
+        {
+            bool all = true;
+            for (uint32_t i = 0; i < rows.Size() && i < 22 && all; i++)
+            {
+                auto r = get_self<AppItem>(rows.GetAt(i).as<Startify::AppItem>());
+                all = !r->app || r->app->icon;
+            }
+            if (!all && GetTickCount64() < end) return;
+            iconTimer.Stop();
+            listReady = true;
+            if (listShown) listShown();
+        });
+        iconTimer.Start();
     }
 
     Startify::AppItem StartMenu::Row(int kind, st::AppPtr const& app, std::wstring const& title)

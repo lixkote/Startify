@@ -40,6 +40,9 @@ namespace winrt::Startify::implementation
         void Uninstall(std::wstring const& name, std::wstring const& family, mux::FrameworkElement const& at);
         void Unpin(st::TilePtr const& t);
         void PinLast(st::App const& app);
+        // first app list is there, icons too
+        bool listReady = false;
+        std::function<void()> listShown;
         void SystemPins(std::vector<std::wstring> const& added, std::vector<std::wstring> const& removed);
         void UnpinGroup(st::GroupPtr const& g);
         bool AddGif(std::wstring const& file);
@@ -116,6 +119,8 @@ namespace winrt::Startify::implementation
         mux::FrameworkElement pickedRow{ nullptr };
         st::AppPtr picked;          // context menu or drag
         void BuildRows();
+        void WaitForIcons();
+        mux::DispatcherTimer iconTimer{ nullptr };
         Startify::AppItem Row(int kind, st::AppPtr const& app, std::wstring const& title);
         void ToggleFolder(com_ptr<AppItem> const& item);
         void ShowLetters(bool on);

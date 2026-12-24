@@ -5,6 +5,9 @@ namespace st
 {
     // background thread
     std::vector<AppPtr> FindApps();
+    // starts the first search before theres any window, TakeEarly waits for it. empty the second time
+    void FindAppsEarly();
+    std::vector<AppPtr> TakeEarly();
     AppPtr AppFromFile(std::wstring const& path);
     // tells what got pinned or unpinned in the real start menu. ids like in App::Id
     void WatchSystemPins(std::function<void(std::vector<std::wstring>, std::vector<std::wstring>)> changed);

@@ -209,14 +209,19 @@ namespace st
         menu->Loaded([this, show](auto&&, auto&&)
         {
             if (ready) return;
-            ui.TryEnqueue(winrt::Microsoft::UI::Dispatching::DispatcherQueuePriority::Low, [this, show]
+            menu->listShown = [this, show]
             {
-                ready = true;
-                ShowWindow(hwnd, SW_HIDE);
-                Place();
-                Log(L"ready");
-                if (show) Open(PickMonitor(false));
-            });
+                ui.TryEnqueue(winrt::Microsoft::UI::Dispatching::DispatcherQueuePriority::Low, [this, show]
+                {
+                    if (ready) return;
+                    ready = true;
+                    ShowWindow(hwnd, SW_HIDE);
+                    Place();
+                    Log(L"ready");
+                    if (show || early) Open(early ? early : PickMonitor(false));
+                });
+            };
+            if (menu->listReady) menu->listShown();
         });
         SetWindowRgn(hwnd, CreateRectRgn(0, 0, 0, 0), FALSE);
         SetWindowPos(hwnd, nullptr, -20000, 0, 800, 800, SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
@@ -399,7 +404,8 @@ namespace st
 
     void Host::Open(HMONITOR where)
     {
-        if (!ready || waiting || DismissSearch(where)) return;
+        if (!ready) { early = where; return; }
+        if (waiting || DismissSearch(where)) return;
         monitor = where;
         run++;
         state = State::Opening;

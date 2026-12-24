@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "App.xaml.h"
 #include "Core.h"
+#include "Apps.h"
 #include "Host.h"
 
 using namespace winrt;
@@ -101,6 +102,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
             st::Log(L"asked old startify to quit");
             for (int i = 0; i < 40 && Alive(L"Local\\Startify.Instance"); i++) Sleep(100);
         }
+        st::FindAppsEarly();
     }
 
     init_apartment(apartment_type::single_threaded);
