@@ -478,7 +478,7 @@ namespace winrt::Startify::implementation
         slide.Begin();
     }
 
-    void StartMenu::AnimateOpen() { Slide(Away(), 0, false, nullptr); }
+    void StartMenu::AnimateOpen(std::function<void()> done) { Slide(Away(), 0, false, done); }
     void StartMenu::AnimateClose(std::function<void()> done) { Slide(Sideways() ? MenuMove().X() : MenuMove().Y(), Away(), true, done); }
 
     void StartMenu::Opened()

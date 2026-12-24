@@ -26,7 +26,7 @@ namespace winrt::Startify::implementation
         Area Layout(double hostWidth, double hostHeight);
         void ApplyLook(st::Look const& l);
         void ApplySettings();
-        void AnimateOpen();
+        void AnimateOpen(std::function<void()> done);
         void AnimateClose(std::function<void()> done);
         void Opened();
         void Closed();

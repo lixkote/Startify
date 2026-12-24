@@ -258,8 +258,26 @@ namespace st
         double s = std::max(96u, GetDpiForWindow(hwnd)) / 96.0;
         menu->edge = TaskbarEdge(monitor);
         auto a = menu->Layout((w.right - w.left) / s, (w.bottom - w.top) / s);
+        visible = { (int)std::floor(a.left * s), (int)std::floor(a.top * s), (int)std::ceil(a.right * s), (int)std::ceil(a.bottom * s) };
+        Cut();
+    }
+
+    // clicks next to the menu should go through, so the window gets cut to it.
+    // while it slides the cut goes all the way to the taskbar, otherwise the corners get chopped off in the air
+    void Host::Cut()
+    {
+        RECT w{}, r = visible;
+        GetWindowRect(hwnd, &w);
+        if (sliding)
+            switch (menu->edge)
+            {
+            case Edge::Bottom: r.bottom = w.bottom - w.top; break;
+            case Edge::Top: r.top = 0; break;
+            case Edge::Left: r.left = 0; break;
+            case Edge::Right: r.right = w.right - w.left; break;
+            }
         // windows owns the region after this
-        SetWindowRgn(hwnd, CreateRectRgn((int)std::floor(a.left * s), (int)std::floor(a.top * s), (int)std::ceil(a.right * s), (int)std::ceil(a.bottom * s)), FALSE);
+        SetWindowRgn(hwnd, CreateRectRgnIndirect(&r), FALSE);
     }
 
     static std::wstring ClassOf(HWND h)
@@ -408,12 +426,18 @@ namespace st
         if (!ready) { early = where; return; }
         if (waiting || DismissSearch(where)) return;
         monitor = where;
-        run++;
+        int mine = ++run;
         state = State::Opening;
+        sliding = true;
         Place();
         ButtonState(true, where);
         ShowWindow(hwnd, SW_SHOW);
-        menu->AnimateOpen();
+        menu->AnimateOpen([this, mine]
+        {
+            if (mine != run) return;
+            sliding = false;
+            Cut();
+        });
         TakeFocus(hwnd);
         menu->Opened();
         state = State::Open;
@@ -428,6 +452,7 @@ namespace st
         if (state != State::Closing) ButtonState(false, monitor);
         ShowWindow(hwnd, SW_HIDE);
         state = State::Hidden;
+        sliding = false;
         focusTimer.Stop();
         menu->Closed();
     }
@@ -440,6 +465,8 @@ namespace st
         if (state == State::Closing) return;
         int mine = ++run;
         state = State::Closing;
+        sliding = true;
+        Cut();
         ButtonState(false, monitor);
         menu->AnimateClose([this, mine] { if (mine == run) HideNow(); });
     }

@@ -17,6 +17,7 @@ namespace st
         void Toggle();
         void Close(bool now);
         void Place();
+        void Cut();
         void SettingsChanged();
         void OpenSettings();
         bool AddGif(std::wstring const& file);
@@ -33,6 +34,8 @@ namespace st
         HWND hwnd = nullptr;
         State state = State::Hidden;
         int run = 0;
+        RECT visible{};         // the menu, in the window
+        bool sliding = false;
         HMONITOR early = nullptr;      // someone wanted it before it was ready
         bool ready = false;
         HMONITOR monitor = nullptr;
