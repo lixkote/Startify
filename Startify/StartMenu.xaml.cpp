@@ -319,9 +319,15 @@ namespace winrt::Startify::implementation
         double gap = docked ? 0 : 10;
         while (columns > 1 && WidthWith(columns) > w - 2 * gap) columns--;
         double mw = WidthWith(columns), mh = std::clamp(height, 400.0, std::max(400.0, h - 2 * gap));
-        double x = look.centered ? std::max(0.0, std::floor((w - mw) / 2)) : gap;
+        double x = gap, y = gap;
+        if (edge == st::Edge::Right) x = std::max(0.0, w - mw - gap);
+        else if (edge != st::Edge::Left && look.centered) x = std::max(0.0, std::floor((w - mw) / 2));
+        if (edge == st::Edge::Bottom) y = h - mh - gap;
+        else if (Sideways() && look.centered) y = std::max(0.0, std::floor((h - mh) / 2));
 
-        MenuRoot().Margin({ x, 0, 0, gap });
+        MenuRoot().VerticalAlignment(edge == st::Edge::Bottom ? VerticalAlignment::Bottom : VerticalAlignment::Top);
+        MenuRoot().Margin(edge == st::Edge::Bottom ? Thickness{ x, 0, 0, gap } : Thickness{ x, y, 0, 0 });
+        PlaceGrips();
         MenuRoot().Width(mw);
         MenuRoot().Height(mh);
         double r = docked ? 0 : 10;
@@ -348,15 +354,15 @@ namespace winrt::Startify::implementation
         }
         Overlay().Visibility(docked ? Visibility::Collapsed : Visibility::Visible);
         // tight, theres nothing to see around it and clicks should go through
-        return { x, h - mh - gap, x + mw, h - gap };
+        return { x, y, x + mw, y + mh };
     }
 
     void StartMenu::HookGrip(Controls::Border const& grip, bool gx, bool gy)
     {
         using Microsoft::UI::Input::InputSystemCursor;
         using Microsoft::UI::Input::InputSystemCursorShape;
-        auto shape = gx && gy ? InputSystemCursorShape::SizeNortheastSouthwest : gx ? InputSystemCursorShape::SizeWestEast : InputSystemCursorShape::SizeNorthSouth;
-        grip.as<IUIElementProtected>().ProtectedCursor(InputSystemCursor::Create(shape));
+        // the corner gets its own in PlaceGrips
+        if (gx != gy) grip.as<IUIElementProtected>().ProtectedCursor(InputSystemCursor::Create(gx ? InputSystemCursorShape::SizeWestEast : InputSystemCursorShape::SizeNorthSouth));
 
         struct Drag { wf::Point start; double w, h; };
         auto d = std::make_shared<Drag>();
@@ -384,11 +390,15 @@ namespace winrt::Startify::implementation
             double oldHeight = height;
             int oldColumns = columns;
             // whole pixels, halves make the edge shimmer
-            if (gy) height = std::clamp(std::round(d->h + d->start.Y - p.Y), 400.0, std::max(400.0, hostH - 20));
+            double down = p.Y - d->start.Y, right = p.X - d->start.X;
+            if (edge == st::Edge::Bottom) down = -down;
+            if (edge == st::Edge::Right) right = -right;
+            if (Sideways() && look.centered) down *= 2;
+            if (gy) height = std::clamp(std::round(d->h + down), 400.0, std::max(400.0, hostH - 20));
             if (gx && TilesVisible())
             {
                 // centered menu grows both ways, so the edge has to stay under the mouse
-                double want = d->w + (p.X - d->start.X) * (look.centered ? 2 : 1);
+                double want = d->w + right * (look.centered && !Sideways() ? 2 : 1);
                 double step = WidthWith(2) - WidthWith(1);
                 // has to go a bit past the middle, otherwise it flips back and forth there
                 double at = 1 + (want - WidthWith(1)) / step;
@@ -413,11 +423,38 @@ namespace winrt::Startify::implementation
     // ---- open and close
 
     // whole menu slides out from behind the taskbar
+    // always the edges far from the taskbar
+    void StartMenu::PlaceGrips()
+    {
+        if (gripsFor == edge) return;
+        gripsFor = edge;
+        auto v = edge == st::Edge::Bottom ? VerticalAlignment::Top : VerticalAlignment::Bottom;
+        auto h = edge == st::Edge::Right ? HorizontalAlignment::Left : HorizontalAlignment::Right;
+        TopGrip().VerticalAlignment(v);
+        RightGrip().HorizontalAlignment(h);
+        CornerGrip().VerticalAlignment(v);
+        CornerGrip().HorizontalAlignment(h);
+        using Microsoft::UI::Input::InputSystemCursor;
+        using Microsoft::UI::Input::InputSystemCursorShape;
+        bool rising = (v == VerticalAlignment::Top) == (h == HorizontalAlignment::Right);
+        CornerGrip().as<IUIElementProtected>().ProtectedCursor(InputSystemCursor::Create(rising ? InputSystemCursorShape::SizeNortheastSouthwest : InputSystemCursorShape::SizeNorthwestSoutheast));
+    }
+
+    // how far to move to get behind the taskbar
+    double StartMenu::Away() const
+    {
+        auto root = const_cast<StartMenu*>(this)->MenuRoot();
+        double d = (Sideways() ? root.Width() : root.Height()) + 12;
+        return edge == st::Edge::Top || edge == st::Edge::Left ? -d : d;
+    }
+
     void StartMenu::Slide(double from, double to, bool out, std::function<void()> done)
     {
         if (slide) slide.Stop();
         slide = nullptr;
-        MenuMove().Y(to);
+        if (widthAnimation) widthAnimation.Stop();
+        MenuMove().X(Sideways() ? to : 0);
+        MenuMove().Y(Sideways() ? 0 : to);
         if (!st::g_options.animations) { if (done) done(); return; }
         // values from the windows 11 motion docs: direct entrance and gentle exit
         Media::Animation::DoubleAnimationUsingKeyFrames a;
@@ -434,15 +471,15 @@ namespace winrt::Startify::implementation
         a.KeyFrames().Append(first);
         a.KeyFrames().Append(second);
         Media::Animation::Storyboard::SetTarget(a, MenuMove());
-        Media::Animation::Storyboard::SetTargetProperty(a, L"Y");
+        Media::Animation::Storyboard::SetTargetProperty(a, Sideways() ? L"X" : L"Y");
         slide = Media::Animation::Storyboard();
         slide.Children().Append(a);
         slide.Completed([done](auto&&, auto&&) { if (done) done(); });
         slide.Begin();
     }
 
-    void StartMenu::AnimateOpen() { Slide(MenuRoot().Height() + 12, 0, false, nullptr); }
-    void StartMenu::AnimateClose(std::function<void()> done) { Slide(MenuMove().Y(), MenuRoot().Height() + 12, true, done); }
+    void StartMenu::AnimateOpen() { Slide(Away(), 0, false, nullptr); }
+    void StartMenu::AnimateClose(std::function<void()> done) { Slide(Sideways() ? MenuMove().X() : MenuMove().Y(), Away(), true, done); }
 
     void StartMenu::Opened()
     {
@@ -468,7 +505,9 @@ namespace winrt::Startify::implementation
         // parked below, so the next open doesnt flash it in place first
         if (slide) slide.Stop();
         if (widthAnimation) widthAnimation.Stop();
-        MenuMove().Y(st::g_options.animations ? MenuRoot().Height() + 12 : 0);
+        double parked = st::g_options.animations ? Away() : 0;
+        MenuMove().X(Sideways() ? parked : 0);
+        MenuMove().Y(Sideways() ? 0 : parked);
         FoldRail();
         ShowLetters(false);
         if (appsView)

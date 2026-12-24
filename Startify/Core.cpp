@@ -244,6 +244,31 @@ namespace st
         return l;
     }
 
+    // 26h2 lets you move it again
+    Edge TaskbarEdge(HMONITOR monitor)
+    {
+        MONITORINFO m{ sizeof(m) };
+        if (!GetMonitorInfoW(monitor, &m)) return Edge::Bottom;
+        // the space it takes says it best
+        int taken = 0;
+        Edge e = Edge::Bottom;
+        if (m.rcWork.bottom < m.rcMonitor.bottom) taken++;
+        if (m.rcWork.top > m.rcMonitor.top) { taken++; e = Edge::Top; }
+        if (m.rcWork.left > m.rcMonitor.left) { taken++; e = Edge::Left; }
+        if (m.rcWork.right < m.rcMonitor.right) { taken++; e = Edge::Right; }
+        if (taken == 1) return e;
+        // hides itself or theres another bar, look at the window
+        for (auto name : { L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd" })
+            for (HWND h = nullptr; (h = FindWindowExW(nullptr, h, name, nullptr));)
+            {
+                RECT r;
+                if (MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) != monitor || !GetWindowRect(h, &r)) continue;
+                if (r.right - r.left >= r.bottom - r.top) return r.top + r.bottom < m.rcMonitor.top + m.rcMonitor.bottom ? Edge::Top : Edge::Bottom;
+                return r.left + r.right < m.rcMonitor.left + m.rcMonitor.right ? Edge::Left : Edge::Right;
+            }
+        return Edge::Bottom;
+    }
+
     void WatchLook(winrt::Microsoft::UI::Dispatching::DispatcherQueue const& ui, std::function<void()> changed)
     {
         std::thread([ui, changed]

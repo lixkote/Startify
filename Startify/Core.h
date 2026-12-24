@@ -49,6 +49,8 @@ namespace st
     winrt::hstring Tr(std::wstring_view english);
     // the stock one turns gray whenever xaml thinks we are inactive
     muxm::SystemBackdrop FlyoutBackdrop();
+    enum class Edge { Bottom, Top, Left, Right };
+    Edge TaskbarEdge(HMONITOR monitor);
     void TranslateMenu(wf::Collections::IVector<muxc::MenuFlyoutItemBase> const& items);
     void TranslateTree(Object const& element);
 

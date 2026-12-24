@@ -21,6 +21,8 @@ namespace winrt::Startify::implementation
         // ---- for the host
         struct Area { double left, top, right, bottom; };
         std::function<void()> resizeStarted, resizeFinished;
+        // where the taskbar sits, the menu sticks to the same side
+        st::Edge edge = st::Edge::Bottom;
         Area Layout(double hostWidth, double hostHeight);
         void ApplyLook(st::Look const& l);
         void ApplySettings();
@@ -109,6 +111,10 @@ namespace winrt::Startify::implementation
         mux::Media::Animation::Storyboard widthAnimation{ nullptr };
         bool TilesVisible() const;
         double WidthWith(int cols) const;
+        bool Sideways() const { return edge == st::Edge::Left || edge == st::Edge::Right; }
+        double Away() const;
+        void PlaceGrips();
+        std::optional<st::Edge> gripsFor;
         void HookGrip(mux::Controls::Border const& grip, bool x, bool y);
 
         // apps

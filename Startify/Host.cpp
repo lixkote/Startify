@@ -256,6 +256,7 @@ namespace st
             for (int i = 0; i < 2; i++) SetWindowPos(hwnd, HWND_TOPMOST, w.left, w.top, w.right - w.left, w.bottom - w.top, SWP_NOACTIVATE);
 
         double s = std::max(96u, GetDpiForWindow(hwnd)) / 96.0;
+        menu->edge = TaskbarEdge(monitor);
         auto a = menu->Layout((w.right - w.left) / s, (w.bottom - w.top) / s);
         // windows owns the region after this
         SetWindowRgn(hwnd, CreateRectRgn((int)std::floor(a.left * s), (int)std::floor(a.top * s), (int)std::ceil(a.right * s), (int)std::ceil(a.bottom * s)), FALSE);
