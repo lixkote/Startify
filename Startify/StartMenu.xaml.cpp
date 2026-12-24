@@ -216,7 +216,7 @@ namespace winrt::Startify::implementation
 
     double StartMenu::WidthWith(int cols) const
     {
-        return TilesVisible() ? TilesLeft() + st::GroupsPanel::WidthFor(cols) + 16 : 332;
+        return TilesVisible() ? TilesLeft() + st::GroupsPanel::WidthFor(cols) + 16 : 324;
     }
 
     StartMenu::Area StartMenu::Layout(double w, double h)

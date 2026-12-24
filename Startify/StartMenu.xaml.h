@@ -95,7 +95,7 @@ namespace winrt::Startify::implementation
         winrt::event_token resizeFrame{};
         st::Look look;
         com_ptr<st::MenuAcrylic> acrylic;
-        double TilesLeft() const { return showList ? 332 : 60; }
+        double TilesLeft() const { return showList ? 324 : 60; }
         bool TilesVisible() const;
         double WidthWith(int cols) const;
         void HookGrip(mux::Controls::Border const& grip, bool x, bool y);

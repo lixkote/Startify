@@ -78,6 +78,6 @@
                        Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
         </Border>
 
-        <Border x:Name="Edge" IsHitTestVisible="False" CornerRadius="5" BorderThickness="1" />
+        <Border x:Name="Edge" IsHitTestVisible="False" CornerRadius="5" BorderThickness="2" />
     </Grid>
 </UserControl>

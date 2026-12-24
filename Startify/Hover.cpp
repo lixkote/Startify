@@ -572,7 +572,6 @@ namespace st::hover
         auto b = t.Edge().BorderBrush().try_as<muxm::RadialGradientBrush>();
         if (!b)
         {
-            Color ink = t.ActualTheme() == ElementTheme::Light ? Color{ 90, 0, 0, 0 } : Color{ 90, 255, 255, 255 };
             b = muxm::RadialGradientBrush();
             b.MappingMode(muxm::BrushMappingMode::Absolute);
             b.RadiusX(RevealRadius);
@@ -580,13 +579,16 @@ namespace st::hover
             for (int i = 0; i < 2; i++)
             {
                 muxm::GradientStop s;
-                s.Color(ink);
                 s.Offset(i);
                 b.GradientStops().Append(s);
-                ink.A = 0;
             }
             t.Edge().BorderBrush(b);
         }
+        // picked from a w10 screenshot. the one under the mouse has the whole frame, others only catch some light
+        bool over = p.X >= 0 && p.Y >= 0 && p.X < t.ActualWidth() && p.Y < t.ActualHeight();
+        BYTE v = t.ActualTheme() == ElementTheme::Light ? 0 : 255;
+        b.GradientStops().GetAt(0).Color({ (BYTE)(over ? 168 : 50), v, v, v });
+        b.GradientStops().GetAt(1).Color({ (BYTE)(over ? 139 : 0), v, v, v });
         b.Center(p);
         b.GradientOrigin(p);
     }

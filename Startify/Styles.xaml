@@ -75,7 +75,8 @@
         <Setter Property="Height" Value="36" />
         <Setter Property="MinHeight" Value="0" />
         <Setter Property="Padding" Value="0" />
-        <Setter Property="Margin" Value="0" />
+        <!-- ends before the scrollbar, measured on the real w10 one -->
+        <Setter Property="Margin" Value="0,0,15,0" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Stretch" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
