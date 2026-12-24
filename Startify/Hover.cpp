@@ -541,6 +541,7 @@ namespace st::hover
     void Reset(TileControl& t)
     {
         t.Edge().BorderBrush(nullptr);
+        t.Shine().Background(nullptr);
         if (!t.fx || !t.fx->w) return;
         auto& f = *t.fx;
         muxc::Canvas::SetZIndex(t, 0);
@@ -565,36 +566,51 @@ namespace st::hover
 
     constexpr double RevealRadius = 110;
 
-    static void RevealAt(TileControl& t, wf::Point p)
+    struct Stop { float at; BYTE alpha; };
+
+    // the brush doesnt notice a color changed later, so another look needs another brush
+    static muxm::Brush Spot(muxm::Brush const& now, wf::Point p, BYTE shade, std::initializer_list<Stop> look)
     {
-        bool near_ = p.X > -RevealRadius && p.Y > -RevealRadius && p.X < t.ActualWidth() + RevealRadius && p.Y < t.ActualHeight() + RevealRadius;
-        if (!near_) { t.Edge().BorderBrush(nullptr); return; }
-        // picked from a w10 screenshot. the one under the mouse has the whole frame, others only catch some light
-        bool over = p.X >= 0 && p.Y >= 0 && p.X < t.ActualWidth() && p.Y < t.ActualHeight();
-        BYTE v = t.ActualTheme() == ElementTheme::Light ? 0 : 255;
-        Color ink[] = { { (BYTE)(over ? 168 : 50), v, v, v }, { (BYTE)(over ? 139 : 0), v, v, v } };
-        auto b = t.Edge().BorderBrush().try_as<muxm::RadialGradientBrush>();
-        // it doesnt notice a color changed later, so another state needs another brush
-        if (!b || b.GradientStops().GetAt(0).Color() != ink[0])
+        auto b = now.try_as<muxm::RadialGradientBrush>();
+        if (!b || b.GradientStops().GetAt(0).Color() != Color{ look.begin()->alpha, shade, shade, shade })
         {
             b = muxm::RadialGradientBrush();
             b.MappingMode(muxm::BrushMappingMode::Absolute);
             b.RadiusX(RevealRadius);
             b.RadiusY(RevealRadius);
-            for (int i = 0; i < 2; i++)
+            for (auto& l : look)
             {
                 muxm::GradientStop s;
-                s.Color(ink[i]);
-                s.Offset(i);
+                s.Color({ l.alpha, shade, shade, shade });
+                s.Offset(l.at);
                 b.GradientStops().Append(s);
             }
-            b.Center(p);
-            b.GradientOrigin(p);
-            t.Edge().BorderBrush(b);
-            return;
         }
         b.Center(p);
         b.GradientOrigin(p);
+        return b;
+    }
+
+    static void Dark(TileControl& t)
+    {
+        t.Edge().BorderBrush(nullptr);
+        t.Shine().Background(nullptr);
+    }
+
+    // numbers come from w10 screenshots. the one under the mouse has the whole frame and glows inside, others only catch some light
+    static void RevealAt(TileControl& t, wf::Point p)
+    {
+        bool near_ = p.X > -RevealRadius && p.Y > -RevealRadius && p.X < t.ActualWidth() + RevealRadius && p.Y < t.ActualHeight() + RevealRadius;
+        if (!near_) { Dark(t); return; }
+        bool over = p.X >= 0 && p.Y >= 0 && p.X < t.ActualWidth() && p.Y < t.ActualHeight();
+        BYTE shade = t.ActualTheme() == ElementTheme::Light ? 0 : 255;
+        auto edge = t.Edge().BorderBrush();
+        auto lit = over ? Spot(edge, p, shade, { { 0, 168 }, { 1, 139 } }) : Spot(edge, p, shade, { { 0, 50 }, { 1, 0 } });
+        if (lit != edge) t.Edge().BorderBrush(lit);
+        auto inside = t.Shine().Background();
+        muxm::Brush glow{ nullptr };
+        if (over) glow = Spot(inside, p, shade, { { 0, 26 }, { 0.3f, 24 }, { 0.65f, 15 }, { 1, 0 } });
+        if (glow != inside) t.Shine().Background(glow);
     }
 
     void Board(std::vector<TileControl*> const& all, UIElement const& board, wf::Point p)
@@ -610,6 +626,6 @@ namespace st::hover
 
     void BoardLeave(std::vector<TileControl*> const& all)
     {
-        for (auto t : all) t->Edge().BorderBrush(nullptr);
+        for (auto t : all) Dark(*t);
     }
 }

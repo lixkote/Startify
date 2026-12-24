@@ -59,6 +59,7 @@
             </Button.ContextFlyout>
         </Button>
 
+        <Border x:Name="Shine" IsHitTestVisible="False" CornerRadius="5" />
         <!-- hover effects: InkHost under the icon, Edge on top, the button itself stays alone -->
         <Grid x:Name="InkHost" IsHitTestVisible="False" />
         <Image x:Name="Logo" IsHitTestVisible="False" Stretch="Uniform"

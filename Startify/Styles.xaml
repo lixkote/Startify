@@ -18,7 +18,7 @@
     <SolidColorBrush x:Key="OverlayDark" Color="#09FFFFFF" />
     <SolidColorBrush x:Key="OverlayLight" Color="#40FFFFFF" />
 
-    <!-- left bar, 48x48 like w10, 34 plate like before -->
+    <!-- left bar, 48x48 like w10, 38 plate -->
     <Style x:Key="RailButton" TargetType="Button">
         <Setter Property="Height" Value="48" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -52,7 +52,7 @@
                                 </VisualState>
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
-                        <Border x:Name="Plate" Margin="7" CornerRadius="5" Background="Transparent">
+                        <Border x:Name="Plate" Margin="5" CornerRadius="5" Background="Transparent">
                             <Border.BackgroundTransition><BrushTransition Duration="0:0:0.083" /></Border.BackgroundTransition>
                         </Border>
                         <ContentPresenter x:Name="Body"

@@ -142,18 +142,32 @@
                                 <TextBlock Text="START" Style="{StaticResource RailText}" FontWeight="SemiBold" />
                             </StackPanel>
                         </Button>
-                        <!-- only with the hidden app list. looks like the one in task manager -->
-                        <Grid x:Name="Views" Visibility="Collapsed">
-                            <Grid.RowDefinitions><RowDefinition Height="48" /><RowDefinition Height="48" /></Grid.RowDefinitions>
-                            <Border x:Name="ViewPlate" Margin="7" CornerRadius="5" Background="{ThemeResource SubtleFillColorSecondaryBrush}" />
-                            <Button x:Name="TilesViewButton" Style="{StaticResource RailButton}" Click="View_Click">
-                                <StackPanel Orientation="Horizontal"><FontIcon Glyph="&#xF246;" FontSize="16" Width="48" /><TextBlock Text="Pinned tiles" Style="{StaticResource RailText}" /></StackPanel>
-                            </Button>
-                            <Button x:Name="AppsViewButton" Grid.Row="1" Style="{StaticResource RailButton}" Click="View_Click">
-                                <StackPanel Orientation="Horizontal"><FontIcon Glyph="&#xE71D;" FontSize="16" Width="48" /><TextBlock Text="All apps" Style="{StaticResource RailText}" /></StackPanel>
-                            </Button>
-                            <Border x:Name="ViewPill" Grid.RowSpan="2" Width="3" Height="16" Margin="7,16,0,0" CornerRadius="1.5" HorizontalAlignment="Left" VerticalAlignment="Top" Background="{ThemeResource AccentFillColorDefaultBrush}" IsHitTestVisible="False" />
-                        </Grid>
+                        <!-- only with the hidden app list. same control as in task manager, its pane opens together with the bar.
+                             the width cant follow the bar, the pane clips itself away then -->
+                        <NavigationView x:Name="Views" Visibility="Collapsed" Width="240" Height="104" HorizontalAlignment="Left" PaneDisplayMode="Left" IsPaneOpen="False" OpenPaneLength="240"
+                                        IsPaneToggleButtonVisible="False" IsSettingsVisible="False" IsBackButtonVisible="Collapsed" AlwaysShowHeader="False"
+                                        SelectionChanged="Views_SelectionChanged" ItemInvoked="Views_ItemInvoked">
+                            <NavigationView.Resources>
+                                <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="Transparent" />
+                                <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="Transparent" />
+                                <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+                                <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
+                                <Thickness x:Key="NavigationViewPaneContentGridMargin">0</Thickness>
+                                <!-- same plates, icons and text positions as the other buttons -->
+                                <Thickness x:Key="NavigationViewItemButtonMargin">5</Thickness>
+                                <x:Double x:Key="NavigationViewItemOnLeftMinHeight">38</x:Double>
+                                <Thickness x:Key="NavigationViewItemOnLeftIconBoxMargin">0,0,2,0</Thickness>
+                                <Thickness x:Key="NavigationViewItemContentPresenterMargin">3,-1,8,-1</Thickness>
+                            </NavigationView.Resources>
+                            <NavigationView.MenuItems>
+                                <NavigationViewItem x:Name="TilesViewItem">
+                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xECA5;" /></NavigationViewItem.Icon>
+                                </NavigationViewItem>
+                                <NavigationViewItem x:Name="AppsViewItem">
+                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE71D;" /></NavigationViewItem.Icon>
+                                </NavigationViewItem>
+                            </NavigationView.MenuItems>
+                        </NavigationView>
                     </StackPanel>
                     <StackPanel x:Name="RailItems" VerticalAlignment="Bottom">
                         <Button x:Name="UserButton" Style="{StaticResource RailButton}">

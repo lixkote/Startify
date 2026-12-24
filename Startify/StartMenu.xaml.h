@@ -69,7 +69,8 @@ namespace winrt::Startify::implementation
         void TilesArea_DragOver(Object const&, mux::DragEventArgs const&);
         void TilesArea_Drop(Object const&, mux::DragEventArgs const&);
         void Hamburger_Click(Object const&, mux::RoutedEventArgs const&);
-        void View_Click(Object const&, mux::RoutedEventArgs const&);
+        void Views_SelectionChanged(mux::Controls::NavigationView const&, mux::Controls::NavigationViewSelectionChangedEventArgs const&);
+        void Views_ItemInvoked(mux::Controls::NavigationView const&, mux::Controls::NavigationViewItemInvokedEventArgs const&);
         void Place_Click(Object const&, mux::RoutedEventArgs const&);
         void Pin_Click(Object const&, mux::RoutedEventArgs const&);
         void Admin_Click(Object const&, mux::RoutedEventArgs const&);
@@ -104,7 +105,8 @@ namespace winrt::Startify::implementation
         bool views = false, appsView = false;
         void PickView();
         void SwitchView(bool toApps);
-        void MovePill(bool animate);
+        void AnimateWidth(double from, double left);
+        mux::Media::Animation::Storyboard widthAnimation{ nullptr };
         bool TilesVisible() const;
         double WidthWith(int cols) const;
         void HookGrip(mux::Controls::Border const& grip, bool x, bool y);

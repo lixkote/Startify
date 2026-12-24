@@ -33,11 +33,18 @@ namespace winrt::Startify::implementation
             Automation::AutomationProperties::SetName(b, text);
         }
         Automation::AutomationProperties::SetName(HamburgerButton(), st::Tr(L"Expand"));
-        for (auto const& [b, name] : { std::pair{ TilesViewButton(), L"Pinned tiles" }, std::pair{ AppsViewButton(), L"All apps" } })
+        for (auto const& [b, name] : { std::pair{ TilesViewItem(), L"Pinned tiles" }, std::pair{ AppsViewItem(), L"All apps" } })
         {
+            b.Content(box_value(st::Tr(name)));
             Controls::ToolTipService::SetToolTip(b, box_value(st::Tr(name)));
             Automation::AutomationProperties::SetName(b, st::Tr(name));
         }
+        // likes to open by itself when it loads
+        Views().PaneOpening([this](auto&&, auto&&)
+        {
+            if (!railOpen) DispatcherQueue().TryEnqueue([this] { Views().IsPaneOpen(railOpen); });
+        });
+        Views().Loaded([this](auto&&, auto&&) { Views().IsPaneOpen(railOpen); });
         LoadUser();
 
         acrylic = make_self<st::MenuAcrylic>();
@@ -190,49 +197,29 @@ namespace winrt::Startify::implementation
         showList = views ? appsView : !on || st::Same(list, L"Visible");
         Views().Visibility(views ? Visibility::Visible : Visibility::Collapsed);
         ListArea().Visibility(showList ? Visibility::Visible : Visibility::Collapsed);
-        MovePill(false);
+        Views().SelectedItem(appsView ? AppsViewItem() : TilesViewItem());
     }
 
-    void StartMenu::MovePill(bool animate)
+    void StartMenu::Views_ItemInvoked(Controls::NavigationView const&, Controls::NavigationViewItemInvokedEventArgs const&) { OpenRail(false); }
+
+    void StartMenu::Views_SelectionChanged(Controls::NavigationView const&, Controls::NavigationViewSelectionChangedEventArgs const& e)
     {
-        Controls::Grid::SetRow(ViewPlate(), appsView ? 1 : 0);
-        auto v = Hosting::ElementCompositionPreview::GetElementVisual(ViewPill());
-        Hosting::ElementCompositionPreview::SetIsTranslationEnabled(ViewPill(), true);
-        float to = appsView ? 48.0f : 0.0f;
-        auto c = v.Compositor();
-        auto ease = c.CreateCubicBezierEasingFunction({ 0.1f, 0.9f }, { 0.2f, 1 });
-        auto t = c.CreateVector3KeyFrameAnimation(), s = c.CreateVector3KeyFrameAnimation();
-        bool move = animate && st::g_options.animations;
-        // stretches over both and then lets go of the old one, like navigationview
-        if (move)
-        {
-            t.InsertKeyFrame(0, { 0, 48 - to, 0 });
-            t.InsertKeyFrame(0.4f, { 0, 0, 0 }, ease);
-            s.InsertKeyFrame(0, { 1, 1, 1 });
-            s.InsertKeyFrame(0.4f, { 1, 4, 1 }, ease);
-        }
-        t.InsertKeyFrame(1, { 0, to, 0 }, ease);
-        s.InsertKeyFrame(1, { 1, 1, 1 }, ease);
-        t.Duration(std::chrono::milliseconds(move ? 400 : 1));
-        s.Duration(t.Duration());
-        v.StartAnimation(L"Translation", t);
-        v.StartAnimation(L"Scale", s);
+        if (views && e.SelectedItem()) SwitchView(e.SelectedItem() == AppsViewItem());
     }
-
-    void StartMenu::View_Click(Object const& s, RoutedEventArgs const&) { SwitchView(s == AppsViewButton()); }
 
     void StartMenu::SwitchView(bool toApps)
     {
-        OpenRail(false);
         if (toApps == appsView) return;
+        double width = MenuRoot().ActualWidth(), left = MenuRoot().Margin().Left + MenuMove().X();
+        if (widthAnimation) widthAnimation.Stop();
         appsView = toApps;
         CancelDrag();
         surface->Stop();
         ShowLetters(false);
         PickView();
-        MovePill(true);
         Host::Get().Place();
         if (!st::g_options.animations) return;
+        AnimateWidth(width, left);
         auto what = toApps ? AppList().as<UIElement>() : BoardFade().as<UIElement>();
         auto v = Hosting::ElementCompositionPreview::GetElementVisual(what);
         Hosting::ElementCompositionPreview::SetIsTranslationEnabled(what, true);
@@ -247,6 +234,38 @@ namespace winrt::Startify::implementation
         m.Duration(std::chrono::milliseconds(300));
         v.StartAnimation(L"Opacity", o);
         v.StartAnimation(L"Translation", m);
+    }
+
+    // layout is already final here, this only plays the way to it
+    void StartMenu::AnimateWidth(double from, double left)
+    {
+        double to = MenuRoot().Width(), shift = left - MenuRoot().Margin().Left;
+        if (from == to || !st::g_options.visible) return;
+        // the window is cut to the new size, needs more room till its done
+        if (resizeStarted) resizeStarted();
+        widthAnimation = Media::Animation::Storyboard();
+        auto add = [&](DependencyObject const& what, const wchar_t* property, double a, double b)
+        {
+            Media::Animation::DoubleAnimation d;
+            d.From(a);
+            d.To(b);
+            d.EnableDependentAnimation(true);
+            d.Duration(DurationHelper::FromTimeSpan(std::chrono::milliseconds(250)));
+            Media::Animation::CubicEase ease;
+            ease.EasingMode(Media::Animation::EasingMode::EaseOut);
+            d.EasingFunction(ease);
+            Media::Animation::Storyboard::SetTarget(d, what);
+            Media::Animation::Storyboard::SetTargetProperty(d, property);
+            widthAnimation.Children().Append(d);
+        };
+        add(MenuRoot(), L"Width", from, to);
+        add(MenuMove(), L"X", shift, 0);
+        widthAnimation.Completed([this](auto&&, auto&&)
+        {
+            widthAnimation.Stop();
+            if (resizeFinished && st::g_options.visible) resizeFinished();
+        });
+        widthAnimation.Begin();
     }
 
     void StartMenu::LoadUser()
@@ -288,8 +307,8 @@ namespace winrt::Startify::implementation
 
     double StartMenu::WidthWith(int cols) const
     {
-        // both views are the same size, otherwise it would jump around
-        if (views) return 66 + st::GroupsPanel::WidthFor(cols) + 16;
+        // the app view is always this wide in w10
+        if (views) return appsView ? 380 : 66 + st::GroupsPanel::WidthFor(cols) + 16;
         return TilesVisible() ? TilesLeft() + st::GroupsPanel::WidthFor(cols) + 16 : 324;
     }
 
@@ -318,7 +337,8 @@ namespace winrt::Startify::implementation
 
         TilesArea().Visibility(TilesVisible() ? Visibility::Visible : Visibility::Collapsed);
         TilesArea().Margin({ TilesLeft() - 8, 0, 0, 0 });
-        ListArea().Width(views ? mw - 63 : 261);
+        ListArea().Width(views ? 316 : 261);
+        ListArea().Margin({ views ? 63.0 : 60.0, 7, 0, 0 });
         SurfacePanel().Margin(TilesArea().Margin());
         RightGrip().Visibility(TilesVisible() ? Visibility::Visible : Visibility::Collapsed);
         if (board->columns != columns)
@@ -447,6 +467,7 @@ namespace winrt::Startify::implementation
         }
         // parked below, so the next open doesnt flash it in place first
         if (slide) slide.Stop();
+        if (widthAnimation) widthAnimation.Stop();
         MenuMove().Y(st::g_options.animations ? MenuRoot().Height() + 12 : 0);
         FoldRail();
         ShowLetters(false);
@@ -465,6 +486,7 @@ namespace winrt::Startify::implementation
     void StartMenu::FoldRail()
     {
         railOpen = false;
+        Views().IsPaneOpen(false);
         if (railAnimation) railAnimation.Stop();
         Rail().Width(48);
         Rail().Background(nullptr);
@@ -475,6 +497,7 @@ namespace winrt::Startify::implementation
     {
         if (!on && !railOpen) return;
         railOpen = on;
+        Views().IsPaneOpen(on);
         if (on)
         {
             Media::AcrylicBrush b;
