@@ -133,9 +133,23 @@
                 <!-- water, glass and slime get drawn here -->
                 <Grid x:Name="SurfacePanel" Margin="316,0,0,0" IsHitTestVisible="False" />
 
-                <!-- left bar -->
+                <!-- hidden app list with the bar at the bottom, tabs instead of the thing in the bar -->
+                <NavigationView x:Name="Tabs" Visibility="Collapsed" Height="48" Margin="4,4,4,0" VerticalAlignment="Top" PaneDisplayMode="Top"
+                                IsSettingsVisible="False" IsBackButtonVisible="Collapsed" AlwaysShowHeader="False" SelectionChanged="Views_SelectionChanged">
+                    <NavigationView.Resources>
+                        <SolidColorBrush x:Key="NavigationViewTopPaneBackground" Color="Transparent" />
+                        <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+                        <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
+                    </NavigationView.Resources>
+                    <NavigationView.MenuItems>
+                        <NavigationViewItem x:Name="TilesTab" Tag="tiles" />
+                        <NavigationViewItem x:Name="AppsTab" Tag="apps" />
+                    </NavigationView.MenuItems>
+                </NavigationView>
+
+                <!-- left bar, or the bottom one -->
                 <Grid x:Name="Rail" Width="48" HorizontalAlignment="Left" CornerRadius="10,0,0,10" Background="Transparent">
-                    <StackPanel VerticalAlignment="Top" Margin="0,4,0,0">
+                    <StackPanel x:Name="RailTop" VerticalAlignment="Top" Margin="0,4,0,0">
                         <Button x:Name="HamburgerButton" Style="{StaticResource RailButton}" Click="Hamburger_Click">
                             <StackPanel Orientation="Horizontal">
                                 <FontIcon Glyph="&#xE700;" FontSize="16" Width="48" />
@@ -160,10 +174,10 @@
                                 <Thickness x:Key="NavigationViewItemContentPresenterMargin">3,-1,8,-1</Thickness>
                             </NavigationView.Resources>
                             <NavigationView.MenuItems>
-                                <NavigationViewItem x:Name="TilesViewItem">
+                                <NavigationViewItem x:Name="TilesViewItem" Tag="tiles">
                                     <NavigationViewItem.Icon><FontIcon Glyph="&#xECA5;" /></NavigationViewItem.Icon>
                                 </NavigationViewItem>
-                                <NavigationViewItem x:Name="AppsViewItem">
+                                <NavigationViewItem x:Name="AppsViewItem" Tag="apps">
                                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE71D;" /></NavigationViewItem.Icon>
                                 </NavigationViewItem>
                             </NavigationView.MenuItems>
@@ -173,7 +187,7 @@
                         <Button x:Name="UserButton" Style="{StaticResource RailButton}">
                             <StackPanel Orientation="Horizontal">
                                 <Grid Width="48"><PersonPicture x:Name="UserPicture" Width="20" Height="20" /></Grid>
-                                <TextBlock x:Name="UserNameText" Style="{StaticResource RailText}" />
+                                <TextBlock x:Name="UserNameText" Style="{StaticResource RailText}" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
                             <Button.Flyout>
                                 <MenuFlyout x:Name="UserMenu" Placement="Top">

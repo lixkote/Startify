@@ -356,6 +356,15 @@ namespace st
         SetForegroundWindow(h);
     }
 
+    // the window can be in front with the keyboard still on its empty frame, then typing goes nowhere
+    static void KeysToMenu(HWND h)
+    {
+        HWND now = GetFocus(), xaml = FindWindowExW(h, nullptr, L"Microsoft.UI.Content.DesktopChildSiteBridge", nullptr);
+        if (!xaml || GetForegroundWindow() != h || (now && now != h)) return;
+        Log(L"keyboard was stuck on the frame");
+        SetFocus(xaml);
+    }
+
     // windows search, only when its on the screen
     static HWND SearchWindow()
     {
@@ -509,7 +518,12 @@ namespace st
         {
             if (state != State::Open) return;
             // had it once, so from now on its simple
-            if (Ours(GetForegroundWindow())) { focusTicks = 1000; return; }
+            if (Ours(GetForegroundWindow()))
+            {
+                if (focusTicks < 1000) KeysToMenu(hwnd);
+                focusTicks = 1000;
+                return;
+            }
             if (focusTicks >= 1000) { Deactivated(); return; }
             focusTicks = std::min(focusTicks + 1, 100);
             // windows didnt let us have the focus, ask a few more times
@@ -554,6 +568,10 @@ namespace st
             break;
         case WM_SETTINGCHANGE:
             if (w == SPI_SETWORKAREA) self->ui.TryEnqueue([self] { self->Place(); });
+            break;
+        // typed before xaml got the keyboard
+        case WM_CHAR:
+            if (w > L' ' && (self->state == State::Opening || self->state == State::Open)) { self->Search((wchar_t)w); return 0; }
             break;
         case WM_DISPLAYCHANGE:
             self->ui.TryEnqueue([self] { self->Place(); });

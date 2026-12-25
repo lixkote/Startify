@@ -33,7 +33,7 @@ namespace winrt::Startify::implementation
             Automation::AutomationProperties::SetName(b, text);
         }
         Automation::AutomationProperties::SetName(HamburgerButton(), st::Tr(L"Expand"));
-        for (auto const& [b, name] : { std::pair{ TilesViewItem(), L"Pinned tiles" }, std::pair{ AppsViewItem(), L"All apps" } })
+        for (auto const& [b, name] : { std::pair{ TilesViewItem(), L"Pinned tiles" }, std::pair{ AppsViewItem(), L"All apps" }, std::pair{ TilesTab(), L"Pinned tiles" }, std::pair{ AppsTab(), L"All apps" } })
         {
             b.Content(box_value(st::Tr(name)));
             Controls::ToolTipService::SetToolTip(b, box_value(st::Tr(name)));
@@ -157,6 +157,7 @@ namespace winrt::Startify::implementation
         int cells = st::g_options.cells;
         st::g_options.Load();
         docked = c.Flag(L"DockedDesign");
+        ApplyBar();
         PickView();
         columns = std::max(1, (int)c.Number(L"MenuColumns"));
         height = c.Number(L"MenuHeight");
@@ -174,7 +175,13 @@ namespace winrt::Startify::implementation
             { L"ShowNetworkButton", NetworkButton() },
             { L"ShowPersonalFolderButton", PersonalFolderButton() },
         };
-        for (auto& [key, b] : buttons) b.Visibility(c.Flag(key) ? Visibility::Visible : Visibility::Collapsed);
+        barButtons = 1;     // power is always there
+        for (auto& [key, b] : buttons)
+        {
+            bool on = c.Flag(key);
+            b.Visibility(on ? Visibility::Visible : Visibility::Collapsed);
+            barButtons += on;
+        }
 
         surface->Use(st::hover::SurfaceMode());
         for (auto& [k, t] : tiles)
@@ -186,6 +193,54 @@ namespace winrt::Startify::implementation
         BuildRows();
     }
 
+    // same buttons, only laid out the other way. the user goes to the left, the rest to the right
+    void StartMenu::ApplyBar()
+    {
+        bool on = st::Config::Get().Flag(L"BottomBar");
+        if (on == bottomBar) return;
+        FoldRail();
+        bottomBar = on;
+        RailTop().Visibility(on ? Visibility::Collapsed : Visibility::Visible);
+        Rail().Width(on ? std::numeric_limits<double>::quiet_NaN() : 48);
+        Rail().Height(on ? BarHeight : std::numeric_limits<double>::quiet_NaN());
+        Rail().HorizontalAlignment(on ? HorizontalAlignment::Stretch : HorizontalAlignment::Left);
+        Rail().VerticalAlignment(on ? VerticalAlignment::Bottom : VerticalAlignment::Stretch);
+        RailItems().Orientation(on ? Controls::Orientation::Horizontal : Controls::Orientation::Vertical);
+        RailItems().HorizontalAlignment(on ? HorizontalAlignment::Right : HorizontalAlignment::Stretch);
+        RailItems().VerticalAlignment(on ? VerticalAlignment::Center : VerticalAlignment::Bottom);
+        RailItems().Margin({ 0, 0, on ? 8.0 : 0.0, 0 });
+
+        auto from = on ? RailItems().Children() : Rail().Children(), to = on ? Rail().Children() : RailItems().Children();
+        uint32_t at;
+        if (from.IndexOf(UserButton(), at)) from.RemoveAt(at);
+        to.InsertAt(0, UserButton());
+        UserButton().HorizontalAlignment(on ? HorizontalAlignment::Left : HorizontalAlignment::Stretch);
+        UserButton().VerticalAlignment(on ? VerticalAlignment::Center : VerticalAlignment::Stretch);
+        UserButton().Margin({ on ? 4.0 : 0.0, 0, 0, 0 });
+        UserPicture().Width(on ? 32 : 20);
+        UserPicture().Height(on ? 32 : 20);
+        UserNameText().Margin({ 0, 0, on ? 14.0 : 0.0, 0 });
+        UserNameText().FontSize(on ? 12 : 14);
+        if (!on)
+        {
+            UserNameText().Visibility(Visibility::Visible);
+            UserNameText().MaxWidth(std::numeric_limits<double>::infinity());
+        }
+        // the texts next to the icons get cut off by the width
+        for (auto const& b : RailItems().Children())
+        {
+            auto e = b.as<FrameworkElement>();
+            if (e == UserButton()) continue;
+            e.Width(on ? 48 : std::numeric_limits<double>::quiet_NaN());
+            // 40 apart like in w11, the plates still dont touch
+            e.Margin({ on ? -4.0 : 0.0, 0, on ? -4.0 : 0.0, 0 });
+        }
+
+        // lighter part on top with a line under it
+        Overlay().Margin(on ? Thickness{ 0, 0, 0, BarHeight } : Thickness{ 48, 0, 0, 0 });
+        Overlay().BorderThickness(on ? Thickness{ 0, 0, 0, 1 } : Thickness{ 1, 0, 0, 0 });
+    }
+
     void StartMenu::PickView()
     {
         auto& c = st::Config::Get();
@@ -195,16 +250,19 @@ namespace winrt::Startify::implementation
         if (!views) appsView = false;
         showTiles = views ? !appsView : on;
         showList = views ? appsView : !on || st::Same(list, L"Visible");
-        Views().Visibility(views ? Visibility::Visible : Visibility::Collapsed);
+        Views().Visibility(views && !bottomBar ? Visibility::Visible : Visibility::Collapsed);
+        Tabs().Visibility(views && bottomBar ? Visibility::Visible : Visibility::Collapsed);
         ListArea().Visibility(showList ? Visibility::Visible : Visibility::Collapsed);
         Views().SelectedItem(appsView ? AppsViewItem() : TilesViewItem());
+        Tabs().SelectedItem(appsView ? AppsTab() : TilesTab());
     }
 
     void StartMenu::Views_ItemInvoked(Controls::NavigationView const&, Controls::NavigationViewItemInvokedEventArgs const&) { OpenRail(false); }
 
     void StartMenu::Views_SelectionChanged(Controls::NavigationView const&, Controls::NavigationViewSelectionChangedEventArgs const& e)
     {
-        if (views && e.SelectedItem()) SwitchView(e.SelectedItem() == AppsViewItem());
+        // only the visible one counts, the other just follows
+        if (auto i = e.SelectedItem().try_as<FrameworkElement>(); i && views) SwitchView(unbox_value_or<hstring>(i.Tag(), L"") == L"apps");
     }
 
     void StartMenu::SwitchView(bool toApps)
@@ -308,8 +366,10 @@ namespace winrt::Startify::implementation
     double StartMenu::WidthWith(int cols) const
     {
         // the app view is always this wide in w10
-        if (views) return appsView ? 380 : 66 + st::GroupsPanel::WidthFor(cols) + 16;
-        return TilesVisible() ? TilesLeft() + st::GroupsPanel::WidthFor(cols) + 16 : 324;
+        double w = views ? appsView ? Bar() + 332 : Bar() + 18 + st::GroupsPanel::WidthFor(cols) + 16
+            : TilesVisible() ? TilesLeft() + st::GroupsPanel::WidthFor(cols) + 16 : Bar() + 276;
+        // all the buttons and the picture have to fit
+        return bottomBar ? std::max(w, 60 + BarStep * barButtons) : w;
     }
 
     StartMenu::Area StartMenu::Layout(double w, double h)
@@ -338,13 +398,21 @@ namespace winrt::Startify::implementation
             Solid().CornerRadius({ r, r, r, r });
             Body().CornerRadius({ r, r, r, r });
             Frame().CornerRadius({ r, r, r, r });
-            Rail().CornerRadius({ r, 0, 0, r });
         }
+        mux::CornerRadius rail = bottomBar ? mux::CornerRadius{ 0, 0, r, r } : mux::CornerRadius{ r, 0, 0, r };
+        if (Rail().CornerRadius() != rail) Rail().CornerRadius(rail);
 
         TilesArea().Visibility(TilesVisible() ? Visibility::Visible : Visibility::Collapsed);
-        TilesArea().Margin({ TilesLeft() - 8, 0, 0, 0 });
-        ListArea().Width(views ? 316 : 261);
-        ListArea().Margin({ views ? 63.0 : 60.0, 7, 0, 0 });
+        double top = bottomBar && views ? 48 : 0, bottom = bottomBar ? BarHeight : 0, listLeft = Bar() + (views ? 15 : 12);
+        TilesArea().Margin({ TilesLeft() - 8, top, 0, bottom });
+        ListArea().Width(TilesVisible() ? 261 : mw - listLeft - (views ? 1 : 3));
+        ListArea().Margin({ listLeft, 7 + top, 0, bottom });
+        if (bottomBar)
+        {
+            double room = mw - 60 - BarStep * barButtons - 14;
+            UserNameText().Visibility(room < 40 ? Visibility::Collapsed : Visibility::Visible);
+            UserNameText().MaxWidth(std::max(0.0, room));
+        }
         SurfacePanel().Margin(TilesArea().Margin());
         RightGrip().Visibility(TilesVisible() ? Visibility::Visible : Visibility::Collapsed);
         if (board->columns != columns)
@@ -524,6 +592,7 @@ namespace winrt::Startify::implementation
 
     void StartMenu::FoldRail()
     {
+        if (bottomBar) return;
         railOpen = false;
         Views().IsPaneOpen(false);
         if (railAnimation) railAnimation.Stop();
@@ -534,7 +603,7 @@ namespace winrt::Startify::implementation
 
     void StartMenu::OpenRail(bool on)
     {
-        if (!on && !railOpen) return;
+        if (bottomBar || (!on && !railOpen)) return;
         railOpen = on;
         Views().IsPaneOpen(on);
         if (on)

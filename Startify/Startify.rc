@@ -1,8 +1,8 @@
 1 ICON "startify.ico"
 
 1 VERSIONINFO
-FILEVERSION 0,4,2,0
-PRODUCTVERSION 0,4,2,0
+FILEVERSION 0,4,3,0
+PRODUCTVERSION 0,4,3,0
 BEGIN
     BLOCK "StringFileInfo"
     BEGIN
@@ -10,9 +10,9 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Lixkote"
             VALUE "FileDescription", "Startify"
-            VALUE "FileVersion", "0.4.2"
+            VALUE "FileVersion", "0.4.3"
             VALUE "ProductName", "Startify"
-            VALUE "ProductVersion", "0.4.2"
+            VALUE "ProductVersion", "0.4.3"
         END
     END
     BLOCK "VarFileInfo"

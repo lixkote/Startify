@@ -248,6 +248,7 @@ namespace st
             std::error_code ec;
             bool first = !fs::exists(known, ec);
             fs::file_time_type seen{};
+            int tries = 0;
             // pinned while we were off
             if (!first && fs::last_write_time(known, ec) >= fs::last_write_time(file, ec)) seen = fs::last_write_time(file, ec);
             for (;;)
@@ -260,7 +261,17 @@ namespace st
                     bool ok = false;
                     try { ok = ExportPins(ids); }
                     catch (...) { LogError(L"system pins"); }
-                    if (!ok) Log(L"couldnt read the pins of the real start menu");
+                    if (!ok)
+                    {
+                        // the file can be half written, or powershell isnt in the mood
+                        Log(L"couldnt read the pins of the real start menu, try " + std::to_wstring(++tries));
+                        if (tries < 5)
+                        {
+                            seen = {};
+                            Sleep(2000);
+                            continue;
+                        }
+                    }
                     else
                     {
                         std::vector<std::wstring> before, added, removed;
@@ -272,6 +283,8 @@ namespace st
                         };
                         minus(ids, before, added);
                         minus(before, ids, removed);
+                        tries = 0;
+                        if (!first) Log(L"real start menu changed, " + std::to_wstring(ids.size()) + L" pins, +" + std::to_wstring(added.size()) + L" -" + std::to_wstring(removed.size()));
                         std::wstring text;
                         for (auto& i : ids) text += i + L"\n";
                         WriteFile(known, text);
@@ -282,6 +295,7 @@ namespace st
                         first = false;
                     }
                 }
+                tries = 0;
                 if (WaitForSingleObject(h, INFINITE) != WAIT_OBJECT_0) return;
                 FindNextChangeNotification(h);
                 while (WaitForSingleObject(h, 400) == WAIT_OBJECT_0) FindNextChangeNotification(h);

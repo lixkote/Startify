@@ -1,7 +1,7 @@
 ﻿; build the solution first
 
 #define MyAppName "Startify"
-#define MyAppVersion "0.4.2"
+#define MyAppVersion "0.4.3"
 #define MyAppPublisher "Lixkote"
 #define MyAppURL "https://github.com/Lixkote/Startify"
 #define MyAppExeName "Startify.exe"

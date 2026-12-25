@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <limits>
 #include <condition_variable>
 #include <cwctype>
 #include <deque>

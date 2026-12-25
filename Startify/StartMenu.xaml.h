@@ -102,7 +102,13 @@ namespace winrt::Startify::implementation
         winrt::event_token resizeFrame{};
         st::Look look;
         com_ptr<st::MenuAcrylic> acrylic;
-        double TilesLeft() const { return showList ? 324 : 66; }
+        // the bar can be at the bottom, then everything moves left by its width
+        static constexpr double BarHeight = 64, BarStep = 40;
+        bool bottomBar = false;
+        int barButtons = 1;
+        double Bar() const { return bottomBar ? 0 : 48; }
+        void ApplyBar();
+        double TilesLeft() const { return Bar() + (showList ? 276 : 18); }
         // hidden app list: the bar switches between tiles and apps
         bool views = false, appsView = false;
         void PickView();

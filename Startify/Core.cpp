@@ -13,6 +13,7 @@ namespace st
 {
     static const std::pair<const wchar_t*, const wchar_t*> Defaults[] =
     {
+        { L"BottomBar", L"false" },
         { L"DockedDesign", L"false" },
         { L"DisplayTiles", L"true" },
         { L"ShowAppList", L"true" },
@@ -349,6 +350,7 @@ namespace st
             { L"Name group", L"Nazwij grupę" },
             { L"Menu", L"Menu" },
             { L"Show tiles", L"Pokazuj kafelki" },
+            { L"Left bar at the bottom", L"Lewy pasek na dole" },
             { L"App list", L"Lista aplikacji" },
             { L"Hidden one opens with a button on the left bar", L"Ukrytą otwiera przycisk na lewym pasku" },
             { L"Visible", L"Widoczna" },

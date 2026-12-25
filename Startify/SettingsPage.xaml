@@ -64,6 +64,7 @@
                 </StackPanel>
             </Expander>
             <Grid Style="{StaticResource Card}"><TextBlock Text="Stick the menu to the taskbar" Style="{StaticResource Label}" /><ToggleSwitch Tag="DockedDesign" /></Grid>
+            <Grid Style="{StaticResource Card}"><TextBlock Text="Left bar at the bottom" Style="{StaticResource Label}" /><ToggleSwitch Tag="BottomBar" /></Grid>
             <Grid Style="{StaticResource Card}"><TextBlock Text="Animations" Style="{StaticResource Label}" /><ToggleSwitch Tag="Animations" /></Grid>
 
             <TextBlock Text="Tiles" Style="{StaticResource Section}" />
