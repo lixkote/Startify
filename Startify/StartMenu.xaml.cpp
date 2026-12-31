@@ -137,18 +137,86 @@ namespace winrt::Startify::implementation
     {
         look = l;
         st::g_options.accent = Windows::UI::ViewManagement::UISettings().GetColorValue(l.light && !l.accent ? Windows::UI::ViewManagement::UIColorType::Accent : Windows::UI::ViewManagement::UIColorType::AccentLight2);
+        st::g_options.paint = Windows::UI::ViewManagement::UISettings().GetColorValue(Windows::UI::ViewManagement::UIColorType::Accent);
         // accent is always dark enough for white text
         RequestedTheme(l.light && !l.accent ? ElementTheme::Light : ElementTheme::Dark);
         st::FlyoutAcrylic::light = l.light && !l.accent;
-        acrylic->Tint(l.light, l.accent, l.accentDark);
+        acrylic->Tint(l.light, l.accent, l.accentDark, st::g_options.Win10());
         Acrylic().Visibility(l.transparency ? Visibility::Visible : Visibility::Collapsed);
         Solid().Visibility(l.transparency ? Visibility::Collapsed : Visibility::Visible);
-        Windows::UI::Color c = l.accent ? l.accentDark : l.light ? Windows::UI::Color{ 255, 0xEE, 0xEE, 0xEE } : Windows::UI::Color{ 255, 0x1C, 0x1C, 0x1C };
+        Windows::UI::Color c = l.accent ? l.accentDark : l.light ? Windows::UI::Color{ 255, 0xEE, 0xEE, 0xEE } : st::g_options.Win10() ? Windows::UI::Color{ 255, 0x1F, 0x1F, 0x1F } : Windows::UI::Color{ 255, 0x1C, 0x1C, 0x1C };
         Solid().Background(Media::SolidColorBrush(c));
         if (railOpen) OpenRail(true);
         // a bit stronger layer over the accent, like w11
         if (l.accent) Overlay().Background(Media::SolidColorBrush({ 0x0F, 255, 255, 255 }));
         else Overlay().Background(Application::Current().Resources().Lookup(box_value(hstring(l.light ? L"OverlayLight" : L"OverlayDark"))).as<Media::Brush>());
+        // menus and painted tiles remember the old colors
+        DressMenus();
+        for (auto& [k, t] : tiles) t->Dress();
+        for (auto& g : groups) g->Dress();
+        if (st::g_options.Win10()) BuildRows();
+    }
+
+    void StartMenu::DressMenus()
+    {
+        for (auto const& m : { RootMenu(), AppMenu(), UserMenu(), PowerMenu() }) st::DressMenu(m);
+    }
+
+    // everything a theme changes and doesnt read by itself
+    void StartMenu::Dress()
+    {
+        std::wstring now = st::g_options.theme + (st::g_options.round ? L"" : L" square") + (bottomBar ? L" bar" : L"");
+        if (now == dressed) return;
+        bool first = dressed.empty();
+        dressed = now;
+        auto& s = st::g_skin;
+        bool w10 = st::g_options.Win10(), round = st::g_options.round;
+        if (w10) FontFamily(Media::FontFamily(s.font));
+        else ClearValue(Controls::Control::FontFamilyProperty());
+
+        // rows get made again with the new style
+        mux::Style row(xaml_typename<Controls::ListViewItem>());
+        row.BasedOn(st::ThemeStyle(L"AppRow"));
+        double bend = round ? 4 : 0;
+        row.Setters().Append(Setter(Controls::Control::CornerRadiusProperty(), box_value(mux::CornerRadius{ bend, bend, bend, bend })));
+        AppList().ItemContainerStyle(row);
+
+        auto button = [&](Controls::Button const& b)
+        {
+            b.Style(st::ThemeStyle(L"RailButton"));
+            b.Height(s.barButton);
+            // the bottom ones are packed tighter, full plates would overlap
+            b.Padding(bottomBar ? Thickness{ 5, 5, 5, 5 } : s.barPlate);
+            b.CornerRadius(round ? mux::CornerRadius{ 5, 5, 5, 5 } : mux::CornerRadius{});
+            auto parts = b.Content().as<Controls::StackPanel>().Children();
+            parts.GetAt(0).as<FrameworkElement>().Width(s.barIcon);
+            if (auto i = parts.GetAt(0).try_as<Controls::FontIcon>())
+            {
+                if (w10) i.FontFamily(Media::FontFamily(L"Segoe MDL2 Assets"));
+                else i.ClearValue(Controls::FontIcon::FontFamilyProperty());
+            }
+            auto text = parts.GetAt(1).as<Controls::TextBlock>();
+            text.FontFamily(Media::FontFamily(s.barFont));
+            // the icon can be narrower than the bar, the text still has to start behind it
+            text.Margin({ 48 - s.barIcon, 0, bottomBar && b == UserButton() ? 14.0 : 0.0, 0 });
+        };
+        button(HamburgerButton());
+        // the bottom bar keeps the user somewhere else
+        button(UserButton());
+        for (auto const& b : RailItems().Children()) if (b != UserButton()) button(b.as<Controls::Button>());
+        RailTop().Margin({ 0, s.barTop, 0, 0 });
+        for (auto const& i : { TilesViewItem(), AppsViewItem(), TilesTab(), AppsTab() })
+        {
+            if (round) i.ClearValue(Controls::Control::CornerRadiusProperty());
+            else i.CornerRadius(mux::CornerRadius{});
+        }
+        GroupsHost().Padding({ 8, s.top, 8, 16 });
+
+        // sizes of the tiles too
+        for (auto& [k, t] : tiles) t->RefreshSize();
+        for (auto& g : groups) g->panel->InvalidateMeasure();
+        board->InvalidateMeasure();
+        if (!first) ApplyLook(look);
     }
 
     void StartMenu::ApplySettings()
@@ -158,6 +226,7 @@ namespace winrt::Startify::implementation
         st::g_options.Load();
         docked = c.Flag(L"DockedDesign");
         ApplyBar();
+        Dress();
         PickView();
         columns = std::max(1, (int)c.Number(L"MenuColumns"));
         height = c.Number(L"MenuHeight");
@@ -188,6 +257,7 @@ namespace winrt::Startify::implementation
         {
             st::hover::Reset(*t);
             t->RefreshLive();
+            t->Repaint();
         }
         if (cells != st::g_options.cells) for (auto& g : groups) g->panel->InvalidateMeasure();
         BuildRows();
@@ -366,8 +436,8 @@ namespace winrt::Startify::implementation
     double StartMenu::WidthWith(int cols) const
     {
         // the app view is always this wide in w10
-        double w = views ? appsView ? Bar() + 332 : Bar() + 18 + st::GroupsPanel::WidthFor(cols) + 16
-            : TilesVisible() ? TilesLeft() + st::GroupsPanel::WidthFor(cols) + 16 : Bar() + 276;
+        double w = views ? appsView ? Bar() + 332 : Bar() + 18 + st::GroupsPanel::WidthFor(cols) + st::g_skin.right
+            : TilesVisible() ? TilesLeft() + st::GroupsPanel::WidthFor(cols) + st::g_skin.right : Bar() + 276;
         // all the buttons and the picture have to fit
         return bottomBar ? std::max(w, 60 + BarStep * barButtons) : w;
     }
@@ -390,7 +460,7 @@ namespace winrt::Startify::implementation
         PlaceGrips();
         MenuRoot().Width(mw);
         MenuRoot().Height(mh);
-        double r = docked ? 0 : 10;
+        double r = docked || !st::g_options.round ? 0 : 10;
         // setting these again makes new clips, dont do that on every frame
         if (Body().CornerRadius().TopLeft != r)
         {
@@ -399,13 +469,16 @@ namespace winrt::Startify::implementation
             Body().CornerRadius({ r, r, r, r });
             Frame().CornerRadius({ r, r, r, r });
         }
+        // no line where it touches the taskbar or the edge of the screen
+        Thickness line{ x < 1 ? 0.0 : 1.0, y < 1 ? 0.0 : 1.0, x + mw > w - 1 ? 0.0 : 1.0, y + mh > h - 1 ? 0.0 : 1.0 };
+        if (Frame().BorderThickness() != line) Frame().BorderThickness(line);
         mux::CornerRadius rail = bottomBar ? mux::CornerRadius{ 0, 0, r, r } : mux::CornerRadius{ r, 0, 0, r };
         if (Rail().CornerRadius() != rail) Rail().CornerRadius(rail);
 
         TilesArea().Visibility(TilesVisible() ? Visibility::Visible : Visibility::Collapsed);
-        double top = bottomBar && views ? 48 : 0, bottom = bottomBar ? BarHeight : 0, listLeft = Bar() + (views ? 15 : 12);
+        double top = bottomBar && views ? 48 : 0, bottom = bottomBar ? BarHeight : 0, listLeft = Bar() + st::g_skin.listLeft + (views ? 3 : 0);
         TilesArea().Margin({ TilesLeft() - 8, top, 0, bottom });
-        ListArea().Width(TilesVisible() ? 261 : mw - listLeft - (views ? 1 : 3));
+        ListArea().Width(TilesVisible() ? st::g_skin.listWidth : mw - listLeft - (views ? 1 : 3));
         ListArea().Margin({ listLeft, 7 + top, 0, bottom });
         if (bottomBar)
         {
@@ -420,7 +493,7 @@ namespace winrt::Startify::implementation
             board->columns = columns;
             board->InvalidateMeasure();
         }
-        Overlay().Visibility(docked ? Visibility::Collapsed : Visibility::Visible);
+        Overlay().Visibility(st::g_skin.overlay ? Visibility::Visible : Visibility::Collapsed);
         // tight, theres nothing to see around it and clicks should go through
         return { x, y, x + mw, y + mh };
     }
@@ -524,17 +597,18 @@ namespace winrt::Startify::implementation
         MenuMove().X(Sideways() ? to : 0);
         MenuMove().Y(Sideways() ? 0 : to);
         if (!st::g_options.animations) { if (done) done(); return; }
-        // values from the windows 11 motion docs: direct entrance and gentle exit
+        // values from the windows 11 motion docs: direct entrance and gentle exit. w10 has its own pair
+        bool w10 = st::g_options.Win10();
         Media::Animation::DoubleAnimationUsingKeyFrames a;
         Media::Animation::DiscreteDoubleKeyFrame first;
         first.KeyTime(Media::Animation::KeyTimeHelper::FromTimeSpan(std::chrono::milliseconds(0)));
         first.Value(from);
         Media::Animation::SplineDoubleKeyFrame second;
-        second.KeyTime(Media::Animation::KeyTimeHelper::FromTimeSpan(std::chrono::milliseconds(out ? 167 : 250)));
+        second.KeyTime(Media::Animation::KeyTimeHelper::FromTimeSpan(std::chrono::milliseconds(out ? 167 : w10 ? 367 : 250)));
         second.Value(to);
         Media::Animation::KeySpline curve;
-        curve.ControlPoint1(out ? wf::Point{ 1, 0 } : wf::Point{ 0, 0 });
-        curve.ControlPoint2(out ? wf::Point{ 1, 1 } : wf::Point{ 0, 1 });
+        curve.ControlPoint1(w10 ? out ? wf::Point{ 0.7f, 0 } : wf::Point{ 0.1f, 0.9f } : out ? wf::Point{ 1, 0 } : wf::Point{ 0, 0 });
+        curve.ControlPoint2(w10 ? out ? wf::Point{ 1, 0.5f } : wf::Point{ 0.2f, 1 } : out ? wf::Point{ 1, 1 } : wf::Point{ 0, 1 });
         second.KeySpline(curve);
         a.KeyFrames().Append(first);
         a.KeyFrames().Append(second);
@@ -546,7 +620,25 @@ namespace winrt::Startify::implementation
         slide.Begin();
     }
 
-    void StartMenu::AnimateOpen(std::function<void()> done) { Slide(Away(), 0, false, done); }
+    void StartMenu::AnimateOpen(std::function<void()> done)
+    {
+        Slide(Away(), 0, false, done);
+        if (!st::g_options.Win10() || !st::g_options.animations) return;
+        // tiles and the list come a bit behind the background
+        auto late = [](UIElement const& what, float way, int ms)
+        {
+            auto v = Hosting::ElementCompositionPreview::GetElementVisual(what);
+            Hosting::ElementCompositionPreview::SetIsTranslationEnabled(what, true);
+            auto m = v.Compositor().CreateVector3KeyFrameAnimation();
+            m.InsertKeyFrame(0, { 0, way, 0 });
+            m.InsertKeyFrame(1, { 0, 0, 0 }, v.Compositor().CreateCubicBezierEasingFunction({ 0.1f, 0.9f }, { 0.2f, 1 }));
+            m.Duration(std::chrono::milliseconds(ms));
+            v.StartAnimation(L"Translation", m);
+        };
+        float way = edge == st::Edge::Top ? -1.0f : 1.0f;
+        late(AppList(), 40 * way, 500);
+        late(BoardFade(), 80 * way, 600);
+    }
     void StartMenu::AnimateClose(std::function<void()> done) { Slide(Sideways() ? MenuMove().X() : MenuMove().Y(), Away(), true, done); }
 
     void StartMenu::Opened()
@@ -609,7 +701,7 @@ namespace winrt::Startify::implementation
         if (on)
         {
             Media::AcrylicBrush b;
-            Windows::UI::Color t = look.accent ? look.accentDark : look.light ? Windows::UI::Color{ 255, 0xF3, 0xF3, 0xF3 } : Windows::UI::Color{ 255, 0x20, 0x20, 0x20 };
+            Windows::UI::Color t = look.accent ? look.accentDark : look.light ? Windows::UI::Color{ 255, 0xF3, 0xF3, 0xF3 } : st::g_options.Win10() ? Windows::UI::Color{ 255, 0x1F, 0x1F, 0x1F } : Windows::UI::Color{ 255, 0x20, 0x20, 0x20 };
             b.TintColor(t);
             b.FallbackColor(t);
             b.TintOpacity(look.accent ? 0.8 : look.light ? 0 : 0.5);
@@ -909,7 +1001,7 @@ namespace winrt::Startify::implementation
             all = { L"&", L"#" };
             for (wchar_t c = L'A'; c <= L'Z'; c++) all.push_back(std::wstring(1, c));
         }
-        auto style = Application::Current().Resources().Lookup(box_value(L"RailButton")).as<mux::Style>();
+        auto style = st::ThemeStyle(L"RailButton");
         auto add = [&](Object const& what, Startify::AppItem const& to)
         {
             Controls::Button b;
@@ -917,7 +1009,8 @@ namespace winrt::Startify::implementation
             b.Width(52);
             b.Height(54);
             b.FontSize(20);
-            b.FontFamily(Media::FontFamily(L"Segoe UI Variable Display"));
+            b.FontFamily(Media::FontFamily(st::g_skin.bigFont));
+            if (!st::g_options.round) b.CornerRadius(mux::CornerRadius{});
             b.HorizontalContentAlignment(HorizontalAlignment::Center);
             b.Content(what);
             b.IsEnabled(to != nullptr);

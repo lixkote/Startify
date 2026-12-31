@@ -108,7 +108,10 @@ namespace winrt::Startify::implementation
         int barButtons = 1;
         double Bar() const { return bottomBar ? 0 : 48; }
         void ApplyBar();
-        double TilesLeft() const { return Bar() + (showList ? 276 : 18); }
+        double TilesLeft() const { return Bar() + (showList ? st::g_skin.tilesLeft : 18); }
+        std::wstring dressed;       // theme thats on now
+        void Dress();
+        void DressMenus();
         // hidden app list: the bar switches between tiles and apps
         bool views = false, appsView = false;
         void PickView();

@@ -8,6 +8,15 @@ namespace Startify
         String Chevron{ get; };
         Int32 Kind{ get; };
         Microsoft.UI.Xaml.Media.ImageSource Icon{ get; };
+        // looks of the theme
+        Microsoft.UI.Xaml.Media.FontFamily Font{ get; };
+        Double TextSize{ get; };
+        Double RowHeight{ get; };
+        Double PlateSize{ get; };
+        Microsoft.UI.Xaml.Media.Brush Plate{ get; };
+        Microsoft.UI.Xaml.Thickness TextMargin{ get; };
+        Microsoft.UI.Xaml.Thickness IconMargin{ get; };
+        Microsoft.UI.Xaml.Thickness ChevronMargin{ get; };
     }
 
     [default_interface]

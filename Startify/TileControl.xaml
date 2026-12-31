@@ -5,6 +5,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <Grid x:Name="Face">
+        <!-- color of a painted tile, the button on top is clear then -->
+        <Border x:Name="Paint" IsHitTestVisible="False" CornerRadius="5" BackgroundSizing="OuterBorderEdge" />
         <!-- plain stock winui button, no own colors -->
         <Button x:Name="Plate"
                 Style="{StaticResource DefaultButtonStyle}"
@@ -32,6 +34,9 @@
                             <ToggleMenuFlyoutItem.Icon><FontIcon Glyph="&#xE747;" /></ToggleMenuFlyoutItem.Icon>
                         </ToggleMenuFlyoutItem>
                     </MenuFlyoutSubItem>
+                    <MenuFlyoutItem x:Name="ColorItem" Text="Tile color" Click="Color_Click">
+                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE790;" /></MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
                     <MenuFlyoutSubItem x:Name="MoreItem" Text="More">
                         <MenuFlyoutItem x:Name="LiveToggle" Text="Turn Live Tile off" Click="LiveToggle_Click">
                             <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7B3;" /></MenuFlyoutItem.Icon>

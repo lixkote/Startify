@@ -1,7 +1,7 @@
 #pragma once
 #include "AppItem.g.h"
 #include "AppTemplateSelector.g.h"
-#include "Model.h"
+#include "Panels.h"
 
 namespace winrt::Startify::implementation
 {
@@ -18,6 +18,16 @@ namespace winrt::Startify::implementation
         hstring Chevron() const { return open ? L"\uE70E" : L"\uE70D"; }
         int32_t Kind() const { return kind; }
         mux::Media::ImageSource Icon() const { return app ? app->icon : nullptr; }
+
+        mux::Media::FontFamily Font() const { return mux::Media::FontFamily(st::g_skin.font); }
+        double TextSize() const { return st::g_skin.text; }
+        double RowHeight() const { return kind == HeaderKind ? st::g_skin.header : kind == FolderKind ? st::g_skin.folder : st::g_skin.row; }
+        double PlateSize() const { return st::g_skin.plate; }
+        // w10 had a colored square under every icon
+        mux::Media::Brush Plate() const;
+        mux::Thickness TextMargin() const { return kind == HeaderKind ? st::g_skin.headerText : kind == ChildKind ? st::g_skin.childName : st::g_skin.name; }
+        mux::Thickness IconMargin() const { return kind == ChildKind ? st::g_skin.childIcon : st::g_skin.icon; }
+        mux::Thickness ChevronMargin() const { return st::g_skin.chevron; }
 
         winrt::event_token PropertyChanged(mux::Data::PropertyChangedEventHandler const& h) { return changed.add(h); }
         void PropertyChanged(winrt::event_token const& t) noexcept { changed.remove(t); }

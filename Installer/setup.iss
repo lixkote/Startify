@@ -1,7 +1,7 @@
 ﻿; build the solution first
 
 #define MyAppName "Startify"
-#define MyAppVersion "0.4.3"
+#define MyAppVersion "0.4.4"
 #define MyAppPublisher "Lixkote"
 #define MyAppURL "https://github.com/Lixkote/Startify"
 #define MyAppExeName "Startify.exe"
@@ -58,11 +58,12 @@ Type: files; Name: "{app}\StartifyBackend.*"
 Type: filesandordirs; Name: "{app}\Settings"
 
 [Files]
-Source: "..\bin\Startify\*"; DestDir: "{app}"; Excludes: "StartifyHook.dll,StartifyButton.dll,*.pdb,*.lib,*.exp,*.winmd,*.log"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\bin\Startify\*"; DestDir: "{app}"; Excludes: "StartifyHook.dll,StartifyButton.dll,StartifyFlyouts.dll,*.pdb,*.lib,*.exp,*.winmd,*.log"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; explorer lets go of it when startify quits, but just in case
 Source: "..\bin\hook\StartifyHook.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete
 
 Source: "..\bin\button\StartifyButton.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete
+Source: "..\bin\flyouts\StartifyFlyouts.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\Hook\minhook\LICENSE.txt"; DestDir: "{app}"; DestName: "MinHook license.txt"; Flags: ignoreversion
 
 [Icons]

@@ -62,7 +62,7 @@ namespace st
     // acrylic with our own tint, the stock one has no knobs
     struct MenuAcrylic : muxm::SystemBackdropT<MenuAcrylic>
     {
-        void Tint(bool light, bool accent, winrt::Windows::UI::Color accentColor);
+        void Tint(bool light, bool accent, winrt::Windows::UI::Color accentColor, bool win10);
         void OnTargetConnected(winrt::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop const& target, mux::XamlRoot const& root);
         void OnTargetDisconnected(winrt::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop const& target);
 

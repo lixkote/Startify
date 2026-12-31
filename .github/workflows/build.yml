@@ -53,7 +53,7 @@ jobs:
           $app = "$env:ProgramFiles\Startify"
           $p = Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
           if ($p.ExitCode) { throw "setup said $($p.ExitCode)" }
-          foreach ($f in 'Startify.exe', 'Startify.pri', 'StartifyHook.dll', 'StartifyButton.dll', 'Folder.png', 'Microsoft.ui.xaml.dll') { if (!(Test-Path "$app\$f")) { throw "no $f" } }
+          foreach ($f in 'Startify.exe', 'Startify.pri', 'StartifyHook.dll', 'StartifyButton.dll', 'StartifyFlyouts.dll', 'Folder.png', 'Microsoft.ui.xaml.dll') { if (!(Test-Path "$app\$f")) { throw "no $f" } }
           Start-Process "$app\Startify.exe" '--background'
           Start-Sleep 25
           $logs = "$app\startify.log", "$env:LOCALAPPDATA\Startify\startify.log" | Where-Object { Test-Path $_ }

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Core.h"
+#include "Panels.h"
 #include "Surface.h"
 #include <d3d11_4.h>
 #include <d3dcompiler.h>
@@ -22,6 +23,7 @@ cbuffer C : register(b0)
     float4 box;    float4 tail;     // center, half size
     float2 texel;  float scale; float mode;
     float alpha;   float dark;  float turn;  float count;
+    float corner;  float3 unused;
     float4 rings[64];               // tiles, x y w h
     float4 tilt[64];                // ice: how it leans, how far it drifted
     float4 lean[64];                // same lean but -1..1 and how deep it sits
@@ -84,7 +86,7 @@ float4 Ripple(float2 p)
         q *= 1 + lean[i].z * 0.028;
         float2 s = q / (1 - dot(tilt[i].xy, q));
         float4 shape = float4(0, 0, size_);
-        float e = Round(s, shape, 5);
+        float e = Round(s, shape, corner);
         float cover = saturate(0.5 - e * scale);
         // water climbs up the edge a little
         c = White(c, exp(-max(e, 0) * 0.9) * 0.10 * alpha * (1 - cover));
@@ -101,7 +103,7 @@ float4 Ripple(float2 p)
         float along = dot(s, dir) / dot(size_, dir) + 0.55 + dot(lead, dir) * 1.3;
         ice = White(ice, exp(-along * along * 14) * 0.06 * saturate(length(lead) * 3) * alpha);
         // rim: ice is thick, the edge catches light
-        float2 out_ = normalize(float2(Round(s + float2(0.5, 0), shape, 5) - Round(s - float2(0.5, 0), shape, 5), Round(s + float2(0, 0.5), shape, 5) - Round(s - float2(0, 0.5), shape, 5)) + 0.0001);
+        float2 out_ = normalize(float2(Round(s + float2(0.5, 0), shape, corner) - Round(s - float2(0.5, 0), shape, corner), Round(s + float2(0, 0.5), shape, corner) - Round(s - float2(0, 0.5), shape, corner)) + 0.0001);
         float facing = dot(out_, normalize(float2(-0.54, -0.84)));
         ice = White(ice, exp(-abs(e + 0.8) * 1.2) * (0.13 + 0.42 * facing * facing) * alpha);
         // waves go on underneath
@@ -114,7 +116,7 @@ float4 Ripple(float2 p)
 // two shapes that melt together, thats where the stretchy neck between tiles comes from
 float Shape(float2 p)
 {
-    float a = Round(p, box, 6), b = Round(p, tail, 6);
+    float a = Round(p, box, corner * 1.2), b = Round(p, tail, corner * 1.2);
     // melting makes it fatter, so only while its moving
     float k = clamp(length(box.xy - tail.xy) * 0.6, 0.01, 22);
     float h = saturate(0.5 + 0.5 * (b - a) / k);
@@ -128,7 +130,7 @@ float4 Glass(float2 p)
     n /= max(length(n), 0.001);
     // only on tiles and the thin gaps between them
     float off_ = 1000;
-    for (int i = 0; i < (int)count; i++) off_ = min(off_, Round(p, float4(rings[i].xy + rings[i].zw / 2, rings[i].zw / 2 + 2.5), 7));
+    for (int i = 0; i < (int)count; i++) off_ = min(off_, Round(p, float4(rings[i].xy + rings[i].zw / 2, rings[i].zw / 2 + 2.5), corner * 1.4));
     float inside = saturate(0.5 - max(d, off_) * scale);
     float4 c = Tiles(p);
 
@@ -155,7 +157,7 @@ float4 Slime(float2 p)
     for (int i = 0; i < (int)count; i++)
     {
         float4 t = rings[i];
-        float cover = saturate(0.5 - Round(p, float4(t.xy + t.zw / 2, t.zw / 2), 5) * scale);
+        float cover = saturate(0.5 - Round(p, float4(t.xy + t.zw / 2, t.zw / 2), corner) * scale);
         if (cover <= 0) continue;
         float2 uv = p / field;
         float2 o = sim.SampleLevel(smooth_, uv, 0);
@@ -189,9 +191,9 @@ float4 Rainbow(float2 p)
         float4 r = rings[n];
         if (any(p < r.xy) || any(p > r.xy + r.zw)) continue;
         float4 shape = float4(r.xy + r.zw / 2, r.zw / 2);
-        float edge = Round(p, shape, 5);
+        float edge = Round(p, shape, corner);
         // the glow needs a bigger radius or it ends in a sharp corner inside
-        float soft = Round(p, shape, 10);
+        float soft = Round(p, shape, corner * 2);
         // and nothing outside of the tile, it used to fill up the corners
         float body = saturate(0.5 - edge * scale);
         float4 c = 0;
@@ -225,7 +227,7 @@ float4 PS(float4 pos : SV_Position) : SV_Target
 
     struct Constants
     {
-        float origin[2], size[2], mouse[2], field[2], box[4], tail[4], texel[2], scale, mode, alpha, dark, turn, count, rings[64][4], tilt[64][4], lean[64][4], tint[64][4];
+        float origin[2], size[2], mouse[2], field[2], box[4], tail[4], texel[2], scale, mode, alpha, dark, turn, count, corner, unused[3], rings[64][4], tilt[64][4], lean[64][4], tint[64][4];
     };
 
     struct Surface::Gpu
@@ -846,6 +848,7 @@ float4 PS(float4 pos : SV_Position) : SV_Target
             {
                 m = light;
                 c.turn = turn;
+                c.corner = (float)g_options.Radius();
             }
             for (size_t i = 0; i < rects.size(); i++)
             {

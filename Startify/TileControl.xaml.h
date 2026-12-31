@@ -17,6 +17,9 @@ namespace winrt::Startify::implementation
         void RefreshLive();
         void RefreshBadge();
         void RefreshIcon();
+        void Dress();       // corners and fonts of the theme
+        void Repaint();
+        bool Painted() const { return painted; }
         void PlayLive(bool on);
         bool IsPointerOver() const { return over; }
         bool Animated() const { return gif && gif.IsAnimatedBitmap(); }
@@ -24,6 +27,7 @@ namespace winrt::Startify::implementation
 
         void Plate_Click(Object const&, mux::RoutedEventArgs const&);
         void TileMenu_Opening(Object const&, Object const&);
+        void Color_Click(Object const&, mux::RoutedEventArgs const&);
         void Unpin_Click(Object const&, mux::RoutedEventArgs const&);
         void Size_Click(Object const&, mux::RoutedEventArgs const&);
         void LiveToggle_Click(Object const&, mux::RoutedEventArgs const&);
@@ -40,6 +44,7 @@ namespace winrt::Startify::implementation
         bool playing = false;
         void LoadGif();
         void PlayGif();
+        bool painted = false;
         bool swallow = false, pressed = false, over = false;
     };
 }

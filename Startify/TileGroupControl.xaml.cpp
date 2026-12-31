@@ -46,6 +46,31 @@ namespace winrt::Startify::implementation
         group = g;
         panel->group = g;
         ShowTitle(false);
+        Dress();
+    }
+
+    void TileGroupControl::Dress()
+    {
+        auto& s = st::g_skin;
+        double r = st::g_options.Radius(), box = st::g_options.round ? 3 : 0;
+        Root().RowDefinitions().GetAt(0).Height(GridLengthHelper::FromPixels(s.groupRow));
+        Header().Margin(s.groupHeader);
+        HeaderPlate().CornerRadius({ r, r, r, r });
+        TitleBox().CornerRadius({ box, box, box, box });
+        TitleBox().Margin(s.titleBox);
+        TitleBox().Padding(s.titlePadding);
+        TitleBox().FontSize(s.title);
+        if (st::g_options.Win10())
+        {
+            TitleBox().FontFamily(Media::FontFamily(L"Segoe UI"));
+            TitleBox().FontWeight(Microsoft::UI::Text::FontWeights::Normal());
+        }
+        else
+        {
+            TitleBox().ClearValue(Controls::Control::FontFamilyProperty());
+            TitleBox().ClearValue(Controls::Control::FontWeightProperty());
+        }
+        st::DressMenu(GroupMenu());
     }
 
     void TileGroupControl::ShowTitle(bool over)

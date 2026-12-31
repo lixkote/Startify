@@ -11,6 +11,7 @@ namespace winrt::Startify::implementation
 
         void InitializeComponent();
         void Attach(st::GroupPtr const& g);
+        void Dress();
         void Clicked(mux::DependencyObject what);       // anything in the menu
 
         void Header_PointerEntered(Object const&, mux::Input::PointerRoutedEventArgs const&);

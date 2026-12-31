@@ -8,11 +8,17 @@
             <SolidColorBrush x:Key="OverlayBorder" Color="#19000000" />
             <SolidColorBrush x:Key="GroupHover" Color="#11FFFFFF" />
             <SolidColorBrush x:Key="GroupHoverBorder" Color="#19000000" />
+            <SolidColorBrush x:Key="Hover10" Color="#19FFFFFF" />
+            <SolidColorBrush x:Key="Press10" Color="#33FFFFFF" />
+            <SolidColorBrush x:Key="Tile10" Color="#1AFFFFFF" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="OverlayBorder" Color="#0F000000" />
             <SolidColorBrush x:Key="GroupHover" Color="#0E000000" />
             <SolidColorBrush x:Key="GroupHoverBorder" Color="#06000000" />
+            <SolidColorBrush x:Key="Hover10" Color="#19000000" />
+            <SolidColorBrush x:Key="Press10" Color="#33000000" />
+            <SolidColorBrush x:Key="Tile10" Color="#66FFFFFF" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
     <SolidColorBrush x:Key="OverlayDark" Color="#09FFFFFF" />
@@ -27,6 +33,9 @@
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
         <Setter Property="FocusVisualMargin" Value="3" />
+        <!-- padding is the space around the plate -->
+        <Setter Property="Padding" Value="5" />
+        <Setter Property="CornerRadius" Value="5" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -52,7 +61,7 @@
                                 </VisualState>
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
-                        <Border x:Name="Plate" Margin="5" CornerRadius="5" Background="Transparent">
+                        <Border x:Name="Plate" Margin="{TemplateBinding Padding}" CornerRadius="{TemplateBinding CornerRadius}" Background="Transparent">
                             <Border.BackgroundTransition><BrushTransition Duration="0:0:0.083" /></Border.BackgroundTransition>
                         </Border>
                         <ContentPresenter x:Name="Body"
@@ -70,10 +79,10 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
-    <!-- 36px rows, hover plate over the whole row -->
+    <!-- hover plate over the whole row, the height comes from whats inside -->
     <Style x:Key="AppRow" TargetType="ListViewItem">
-        <Setter Property="Height" Value="36" />
         <Setter Property="MinHeight" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
         <Setter Property="Padding" Value="0" />
         <!-- ends before the scrollbar, measured on the real w10 one -->
         <Setter Property="Margin" Value="0,0,15,0" />
@@ -99,10 +108,169 @@
                                 </VisualState>
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
-                        <Border x:Name="Plate" Margin="0,1" CornerRadius="4" Background="Transparent">
+                        <Border x:Name="Plate" Margin="0,1" CornerRadius="{TemplateBinding CornerRadius}" Background="Transparent">
                             <Border.BackgroundTransition><BrushTransition Duration="0:0:0.083" /></Border.BackgroundTransition>
                         </Border>
                         <ContentPresenter HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- windows 10 theme, how winui 2 looked: flat, square, no fading between states -->
+    <Style x:Key="RailButton10" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Height" Value="48" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="LayoutRoot" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="LayoutRoot.Background" Value="{ThemeResource Hover10}" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="LayoutRoot.Background" Value="{ThemeResource Press10}" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="LayoutRoot.Opacity" Value="0.4" /></VisualState.Setters></VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="AppRow10" TargetType="ListViewItem">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0,0,15,0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListViewItem">
+                    <Grid x:Name="LayoutRoot" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="LayoutRoot.Background" Value="{ThemeResource Hover10}" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="LayoutRoot.Background" Value="{ThemeResource Press10}" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="LayoutRoot.Opacity" Value="0.4" /></VisualState.Setters></VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ContentPresenter HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="TileButton10" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource Tile10}" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="LayoutRoot" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                        <ContentPresenter />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="MenuItem10" TargetType="MenuFlyoutItem">
+        <Setter Property="Padding" Value="12,6,12,7" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="MenuFlyoutItem">
+                    <Grid x:Name="LayoutRoot" Background="Transparent" Padding="{TemplateBinding Padding}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="LayoutRoot.Background" Value="{ThemeResource Hover10}" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="LayoutRoot.Background" Value="{ThemeResource Press10}" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="LayoutRoot.Opacity" Value="0.4" /></VisualState.Setters></VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="CheckPlaceholderStates">
+                                <VisualState x:Name="NoPlaceholder" />
+                                <VisualState x:Name="CheckPlaceholder"><VisualState.Setters><Setter Target="TextBlock.Margin" Value="28,0,0,0" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="IconPlaceholder"><VisualState.Setters><Setter Target="TextBlock.Margin" Value="28,0,0,0" /><Setter Target="IconRoot.Visibility" Value="Visible" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="CheckAndIconPlaceholder"><VisualState.Setters><Setter Target="TextBlock.Margin" Value="56,0,0,0" /><Setter Target="IconRoot.Margin" Value="28,0,0,0" /><Setter Target="IconRoot.Visibility" Value="Visible" /></VisualState.Setters></VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Viewbox x:Name="IconRoot" HorizontalAlignment="Left" VerticalAlignment="Center" Width="16" Height="16" Visibility="Collapsed"><ContentPresenter x:Name="IconContent" Content="{TemplateBinding Icon}" /></Viewbox>
+                        <TextBlock x:Name="TextBlock" Text="{TemplateBinding Text}" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="Clip" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="MenuToggle10" TargetType="ToggleMenuFlyoutItem">
+        <Setter Property="Padding" Value="12,6,12,7" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleMenuFlyoutItem">
+                    <Grid x:Name="LayoutRoot" Background="Transparent" Padding="{TemplateBinding Padding}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="LayoutRoot.Background" Value="{ThemeResource Hover10}" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="LayoutRoot.Background" Value="{ThemeResource Press10}" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="LayoutRoot.Opacity" Value="0.4" /></VisualState.Setters></VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="CheckPlaceholderStates">
+                                <VisualState x:Name="NoPlaceholder" />
+                                <VisualState x:Name="CheckPlaceholder"><VisualState.Setters><Setter Target="TextBlock.Margin" Value="28,0,0,0" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="IconPlaceholder"><VisualState.Setters><Setter Target="TextBlock.Margin" Value="28,0,0,0" /><Setter Target="IconRoot.Visibility" Value="Visible" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="CheckAndIconPlaceholder"><VisualState.Setters><Setter Target="TextBlock.Margin" Value="56,0,0,0" /><Setter Target="IconRoot.Margin" Value="28,0,0,0" /><Setter Target="IconRoot.Visibility" Value="Visible" /></VisualState.Setters></VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="CheckStates">
+                                <VisualState x:Name="Unchecked" />
+                                <VisualState x:Name="Checked"><VisualState.Setters><Setter Target="CheckGlyph.Opacity" Value="1" /></VisualState.Setters></VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Viewbox x:Name="IconRoot" HorizontalAlignment="Left" VerticalAlignment="Center" Width="16" Height="16" Visibility="Collapsed"><ContentPresenter x:Name="IconContent" Content="{TemplateBinding Icon}" /></Viewbox>
+                        <FontIcon x:Name="CheckGlyph" Glyph="&#xE001;" FontFamily="Segoe MDL2 Assets" FontSize="16" Opacity="0" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                        <TextBlock x:Name="TextBlock" Text="{TemplateBinding Text}" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="Clip" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="MenuSub10" TargetType="MenuFlyoutSubItem">
+        <Setter Property="Padding" Value="12,6,12,7" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="MenuFlyoutSubItem">
+                    <Grid x:Name="LayoutRoot" Background="Transparent" Padding="{TemplateBinding Padding}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="LayoutRoot.Background" Value="{ThemeResource Hover10}" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="LayoutRoot.Background" Value="{ThemeResource Press10}" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="SubMenuOpened"><VisualState.Setters><Setter Target="LayoutRoot.Background" Value="{ThemeResource Hover10}" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="LayoutRoot.Opacity" Value="0.4" /></VisualState.Setters></VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="CheckPlaceholderStates">
+                                <VisualState x:Name="NoPlaceholder" />
+                                <VisualState x:Name="CheckPlaceholder"><VisualState.Setters><Setter Target="TextBlock.Margin" Value="28,0,0,0" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="IconPlaceholder"><VisualState.Setters><Setter Target="TextBlock.Margin" Value="28,0,0,0" /><Setter Target="IconRoot.Visibility" Value="Visible" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="CheckAndIconPlaceholder"><VisualState.Setters><Setter Target="TextBlock.Margin" Value="56,0,0,0" /><Setter Target="IconRoot.Margin" Value="28,0,0,0" /><Setter Target="IconRoot.Visibility" Value="Visible" /></VisualState.Setters></VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Viewbox x:Name="IconRoot" HorizontalAlignment="Left" VerticalAlignment="Center" Width="16" Height="16" Visibility="Collapsed"><ContentPresenter x:Name="IconContent" Content="{TemplateBinding Icon}" /></Viewbox>
+                        <TextBlock x:Name="TextBlock" Text="{TemplateBinding Text}" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="Clip" Padding="0,0,36,0" />
+                        <FontIcon x:Name="SubItemChevron" Glyph="&#xE974;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="24,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>

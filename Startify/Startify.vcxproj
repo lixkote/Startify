@@ -81,6 +81,7 @@ exit /b 0</Command>
     <PostBuildEvent>
       <Command>xcopy /y /d /q "$(ProjectDir)..\bin\hook\StartifyHook.dll" "$(OutDir)"
 xcopy /y /d /q "$(ProjectDir)..\bin\button\StartifyButton.dll" "$(OutDir)"
+xcopy /y /d /q "$(ProjectDir)..\bin\flyouts\StartifyFlyouts.dll" "$(OutDir)"
 xcopy /y /d /q "$(ProjectDir)Folder.png" "$(OutDir)"
 rem explorer keeps the button one until it restarts, not a reason to fail
 exit /b 0</Command>
@@ -100,6 +101,7 @@ exit /b 0</Command>
     <ClInclude Include="Hover.h" />
     <ClInclude Include="Surface.h" />
     <ClInclude Include="Host.h" />
+    <ClInclude Include="Flyouts.h" />
     <ClInclude Include="AppItem.h" />
     <ClInclude Include="App.xaml.h"><DependentUpon>App.xaml</DependentUpon></ClInclude>
     <ClInclude Include="StartMenu.xaml.h"><DependentUpon>StartMenu.xaml</DependentUpon></ClInclude>
@@ -125,6 +127,7 @@ exit /b 0</Command>
     <ClCompile Include="Hover.cpp" />
     <ClCompile Include="Surface.cpp" />
     <ClCompile Include="Host.cpp" />
+    <ClCompile Include="Flyouts.cpp" />
     <ClCompile Include="AppItem.cpp" />
     <ClCompile Include="App.xaml.cpp"><DependentUpon>App.xaml</DependentUpon></ClCompile>
     <ClCompile Include="StartMenu.xaml.cpp"><DependentUpon>StartMenu.xaml</DependentUpon></ClCompile>

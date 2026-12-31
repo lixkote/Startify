@@ -29,9 +29,57 @@
         </Style>
     </UserControl.Resources>
 
-    <ScrollViewer>
-        <StackPanel x:Name="Cards" Spacing="4" MaxWidth="860" Padding="36,16,36,36">
-            <TextBlock Text="Startify" Style="{StaticResource TitleTextBlockStyle}" />
+    <Grid>
+    <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition />
+    </Grid.RowDefinitions>
+    <SelectorBar x:Name="Tabs" MaxWidth="860" HorizontalAlignment="Stretch" Margin="24,4,24,0" SelectionChanged="Tabs_SelectionChanged">
+        <SelectorBarItem x:Name="MainTab" Text="Startify" IsSelected="True" />
+        <SelectorBarItem x:Name="LabTab" Text="Experimental features" />
+    </SelectorBar>
+
+    <ScrollViewer x:Name="LabView" Grid.Row="1" Visibility="Collapsed">
+        <StackPanel x:Name="Lab" Spacing="4" MaxWidth="860" Padding="36,0,36,36">
+            <TextBlock Text="Additional Windows 11 shell modifications &amp; tweaks" Style="{StaticResource Section}" />
+            <Grid Style="{StaticResource Card}">
+                <StackPanel Margin="0,0,180,0" VerticalAlignment="Center">
+                    <TextBlock Text="Enable Windows 11 21996 action center" TextWrapping="Wrap" />
+                    <TextBlock Text="Notifications, media and quick actions in one panel. May not work on every build" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+                <ToggleSwitch Tag="OldActionCenter" />
+            </Grid>
+            <Grid Style="{StaticResource Card}">
+                <StackPanel Margin="0,0,180,0" VerticalAlignment="Center">
+                    <TextBlock Text="Dock it to the taskbar" TextWrapping="Wrap" />
+                    <TextBlock Text="No gap and no rounded corners around the action center" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+                <ToggleSwitch x:Name="DockedSwitch" Tag="DockedActionCenter" />
+            </Grid>
+            <Grid Style="{StaticResource Card}">
+                <StackPanel Margin="0,0,180,0" VerticalAlignment="Center">
+                    <TextBlock Text="Modernize Windows 10 tray flyouts" TextWrapping="Wrap" />
+                    <TextBlock Text="For StartAllBack users. Volume, clock and network for now" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+                <ToggleSwitch Tag="TrayFlyouts" />
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+
+    <ScrollViewer x:Name="MainView" Grid.Row="1">
+        <StackPanel x:Name="Cards" Spacing="4" MaxWidth="860" Padding="36,0,36,36">
+
+            <TextBlock Text="Themes" Style="{StaticResource Section}" />
+            <Grid Style="{StaticResource Card}">
+                <TextBlock Text="Theme" Style="{StaticResource Label}" />
+                <ComboBox x:Name="ThemeBox" HorizontalAlignment="Right" VerticalAlignment="Center" MinWidth="160">
+                    <ComboBoxItem Tag="Default" Content="Default" />
+                    <ComboBoxItem Tag="Flat" Content="Default (no shading)" />
+                    <ComboBoxItem Tag="Classic" Content="Classic Startify" />
+                    <ComboBoxItem Tag="Windows10" Content="Windows 10 recreation" />
+                </ComboBox>
+            </Grid>
+            <Grid Style="{StaticResource Card}"><TextBlock Text="Rounded corners" Style="{StaticResource Label}" /><ToggleSwitch Tag="RoundCorners" /></Grid>
 
             <TextBlock Text="Menu" Style="{StaticResource Section}" />
             <Grid Style="{StaticResource Card}"><TextBlock Text="Show tiles" Style="{StaticResource Label}" /><ToggleSwitch Tag="DisplayTiles" /></Grid>
@@ -106,6 +154,35 @@
             </Grid>
             <Grid Style="{StaticResource Card}"><TextBlock Text="Squish tiles when pressed" Style="{StaticResource Label}" /><ToggleSwitch Tag="PressEffect" /></Grid>
 
+            <TextBlock Text="Colored tiles" Style="{StaticResource Section}" />
+            <Grid Style="{StaticResource Card}"><TextBlock Text="Colored tiles" Style="{StaticResource Label}" /><ToggleSwitch Tag="ColorTiles" /></Grid>
+            <Grid Style="{StaticResource Card}"><TextBlock Text="Color tiles automatically" Style="{StaticResource Label}" /><ToggleSwitch x:Name="AutoColorSwitch" Tag="AutoColorTiles" /></Grid>
+            <Grid Style="{StaticResource Card}">
+                <StackPanel Margin="0,0,300,0" VerticalAlignment="Center">
+                    <TextBlock Text="Color" />
+                    <TextBlock Text="Every tile also gets its own color in its menu" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="ColorButton" Padding="4" Width="40" Height="32" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Click="ColorButton_Click">
+                        <Border x:Name="ColorSample" CornerRadius="2" />
+                    </Button>
+                    <ComboBox x:Name="TileColorBox" MinWidth="160">
+                        <ComboBoxItem Tag="Accent" Content="Like the system accent" />
+                        <ComboBoxItem Tag="Blue" Content="Blue from Windows 10 (2015)" />
+                        <ComboBoxItem Tag="Icon" Content="Like the tile icon" />
+                        <ComboBoxItem Tag="Custom" Content="Custom" />
+                    </ComboBox>
+                </StackPanel>
+            </Grid>
+            <Grid Style="{StaticResource Card}"><TextBlock Text="More subtle colors" Style="{StaticResource Label}" /><ToggleSwitch x:Name="SubtleSwitch" Tag="SubtleTileColors" /></Grid>
+            <Grid Style="{StaticResource Card}">
+                <TextBlock Text="Color transparency" Style="{StaticResource Label}" />
+                <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock x:Name="ClearText" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Slider x:Name="ClearSlider" Width="160" Maximum="90" StepFrequency="5" SmallChange="5" IsThumbToolTipEnabled="False" ValueChanged="ClearSlider_ValueChanged" />
+                </StackPanel>
+            </Grid>
+
             <TextBlock Text="Left bar" Style="{StaticResource Section}" />
             <Grid Style="{StaticResource Card}"><TextBlock Text="Settings" Style="{StaticResource Label}" /><ToggleSwitch Tag="ShowSettingsButton" /></Grid>
             <Grid Style="{StaticResource Card}"><TextBlock Text="Control Panel" Style="{StaticResource Label}" /><ToggleSwitch Tag="ShowControlPanelButton" /></Grid>
@@ -123,4 +200,5 @@
             <Grid Style="{StaticResource Card}"><TextBlock Text="Start with Windows" Style="{StaticResource Label}" /><ToggleSwitch Tag="RunAtStartup" /></Grid>
         </StackPanel>
     </ScrollViewer>
+    </Grid>
 </UserControl>

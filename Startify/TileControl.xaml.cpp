@@ -72,11 +72,6 @@ namespace winrt::Startify::implementation
         tile = t;
         Caption().Text(t->name);
         Automation::AutomationProperties::SetName(Plate(), t->name);
-        if (t->background.size() == 7 && t->background[0] == L'#')
-        {
-            unsigned c = wcstoul(t->background.c_str() + 1, nullptr, 16);
-            Plate().Background(Media::SolidColorBrush({ 255, (BYTE)(c >> 16), (BYTE)(c >> 8), (BYTE)c }));
-        }
         if (!t->gif.empty())
         {
             GifHost().Visibility(Visibility::Visible);
@@ -84,6 +79,72 @@ namespace winrt::Startify::implementation
         }
         RefreshSize();
         RefreshLive();
+        Dress();
+    }
+
+    void TileControl::Dress()
+    {
+        double r = st::g_options.Radius(), in = std::max(0.0, r - 1), thin = st::g_options.Win10() ? 0 : 1;
+        mux::CornerRadius all{ r, r, r, r }, inside{ in, in, in, in };
+        Plate().Style(st::g_options.Win10() ? st::ThemeStyle(L"TileButton") : Application::Current().Resources().Lookup(box_value(L"DefaultButtonStyle")).as<mux::Style>());
+        Plate().CornerRadius(all);
+        for (auto const& b : { Paint(), Shine(), Edge() }) b.CornerRadius(all);
+        for (auto const& g : { GifHost(), LiveHost() })
+        {
+            g.CornerRadius(inside);
+            g.Margin({ thin, thin, thin, thin });
+        }
+        Badge().CornerRadius(st::g_options.round ? mux::CornerRadius{ 8, 8, 8, 8 } : mux::CornerRadius{});
+        Caption().Margin(st::g_skin.caption);
+        st::DressMenu(TileMenu());
+        Repaint();
+    }
+
+    void TileControl::Repaint()
+    {
+        auto c = st::PaintOf(*tile);
+        painted = c.has_value();
+        // w10 tiles have no frame at all
+        Thickness none{}, line = st::g_options.Win10() ? none : Thickness{ 1, 1, 1, 1 };
+        Plate().BorderThickness(painted ? none : line);
+        Paint().BorderThickness(painted ? line : none);
+        if (!painted)
+        {
+            Paint().Background(nullptr);
+            Plate().ClearValue(Controls::Control::BackgroundProperty());
+            Face().RequestedTheme(ElementTheme::Default);
+            return;
+        }
+        Paint().Background(Media::SolidColorBrush(*c));
+        Plate().Background(Media::SolidColorBrush({ 0, 0, 0, 0 }));
+        // white text like in w10, dark only when you couldnt read it. the menu shows through clear ones
+        double a = c->A / 255.0, under = ActualTheme() == ElementTheme::Light ? 0xF3 : 0x20;
+        bool bright = (c->R * 0.299 + c->G * 0.587 + c->B * 0.114) * a + under * (1 - a) > 175;
+        Face().RequestedTheme(bright ? ElementTheme::Light : ElementTheme::Dark);
+
+        // the stock frame is made for the gray plate and shines on a color. same difference as there: 4% on top, 1.5% around
+        Media::LinearGradientBrush frame;
+        frame.MappingMode(Media::BrushMappingMode::Absolute);
+        frame.StartPoint({ 0, 0 });
+        frame.EndPoint({ 0, 3 });
+        BYTE v = bright ? 0 : 255;
+        for (auto [at, alpha] : { std::pair{ 0.33, (BYTE)10 }, std::pair{ 1.0, (BYTE)4 } })
+        {
+            Media::GradientStop s;
+            s.Offset(at);
+            s.Color({ alpha, v, v, v });
+            frame.GradientStops().Append(s);
+        }
+        Paint().BorderBrush(frame);
+    }
+
+    void TileControl::Color_Click(Object const&, RoutedEventArgs const&)
+    {
+        auto set = [me = get_strong()](std::wstring const& v) { me->tile->background = v; me->Repaint(); };
+        auto now = st::PaintOf(*tile).value_or(st::g_options.paint);
+        st::PickColor(*this, now, [set](Windows::UI::Color c) { set(st::ColorText(c)); },
+            [] { if (auto m = StartMenu::Current()) m->TilesChanged(); },
+            { { st::Tr(L"Default"), [set] { set(L""); } }, { st::Tr(L"No color"), [set] { set(L"none"); } } });
     }
 
     void TileControl::LoadGif()
@@ -122,7 +183,10 @@ namespace winrt::Startify::implementation
         st::WantIcon(id, dips, [weak = get_weak(), size](Media::ImageSource const& i)
         {
             auto me = weak.get();
-            if (me && me->tile->size == size) me->Logo().Source(i);
+            if (!me || me->tile->size != size) return;
+            me->Logo().Source(i);
+            // the color may come from the icon
+            me->Repaint();
         });
     }
 
@@ -203,6 +267,7 @@ namespace winrt::Startify::implementation
         LiveToggle().Visibility(tile->Packaged() && (!tile->live || !tile->content.empty() || !tile->badge.empty()) ? Visibility::Visible : Visibility::Collapsed);
         SizeWide().Visibility(gif ? Visibility::Visible : packaged);
         SizeLarge().Visibility(gif ? Visibility::Visible : packaged);
+        ColorItem().Visibility(!gif && st::g_options.coloring ? Visibility::Visible : Visibility::Collapsed);
         MoreItem().Visibility(gif ? Visibility::Collapsed : Visibility::Visible);
         UninstallItem().Visibility(gif ? Visibility::Collapsed : Visibility::Visible);
     }

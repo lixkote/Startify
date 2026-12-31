@@ -1,6 +1,7 @@
 #include "pch.h"
 #include <DispatcherQueue.h>
 #include "Host.h"
+#include "Flyouts.h"
 #include "StartMenu.xaml.h"
 #include "SettingsPage.xaml.h"
 #include "../Hook/StartifyHook.h"
@@ -40,7 +41,7 @@ namespace st
         target.SystemBackdrop(nullptr);
     }
 
-    void MenuAcrylic::Tint(bool l, bool accent, winrt::Windows::UI::Color c)
+    void MenuAcrylic::Tint(bool l, bool accent, winrt::Windows::UI::Color c, bool win10)
     {
         light = l && !accent;
         if (accent)
@@ -54,6 +55,13 @@ namespace st
             fallback = { 255, 0xEE, 0xEE, 0xEE };
             opacity = 0;
             luminosity = 0.9f;
+        }
+        else if (win10)
+        {
+            tint = { 255, 0x10, 0x10, 0x10 };
+            fallback = { 255, 0x1F, 0x1F, 0x1F };
+            opacity = 0.7f;
+            luminosity = 0.85f;
         }
         else
         {
@@ -236,6 +244,7 @@ namespace st
         WatchApps();
         WatchFocus();
         Hook();
+        Flyouts::Get().Apply();
     }
 
     // the window covers the whole work area and never moves while its visible. what you see of it is cut out
@@ -829,6 +838,7 @@ namespace st
         if (!menu) return;
         menu->ApplySettings();
         Place();
+        Flyouts::Get().Apply();
     }
 
     std::vector<AppPtr> Host::Apps() { return menu ? menu->Apps() : std::vector<AppPtr>{}; }
@@ -878,7 +888,14 @@ namespace st
         // give the stock menu back
         if (HMODULE dll = GetModuleHandleW(L"StartifyHook.dll"))
             if (auto remove = (decltype(&StartifyRemove))GetProcAddress(dll, "StartifyRemove")) remove();
+        Flyouts::Get().Stop();
         Log(L"bye");
+        // sometimes something in there doesnt want to end, and then a new build cant replace the exe
+        std::thread([]
+        {
+            Sleep(1500);
+            TerminateProcess(GetCurrentProcess(), 0);
+        }).detach();
         mux::Application::Current().Exit();
     }
 }

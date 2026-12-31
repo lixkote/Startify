@@ -90,7 +90,7 @@ namespace st::hover
     {
         Compositor c{ nullptr };
         Visual face{ nullptr }, logo{ nullptr };
-        float w = 0, h = 0;
+        float w = 0, h = 0, round = 0;
 
         // under the icon, cut to the shape of the tile
         ContainerVisual ink{ nullptr }, aurora{ nullptr };
@@ -148,8 +148,10 @@ namespace st::hover
     static void Fit(TileControl& t, Fx& f)
     {
         float w = (float)t.Width(), h = (float)t.Height();
-        f.dark = t.ActualTheme() != ElementTheme::Light;
-        if (w == f.w && h == f.h) return;
+        f.dark = t.Face().ActualTheme() != ElementTheme::Light;
+        float round = (float)g_options.Radius();
+        if (w == f.w && h == f.h && round == f.round) return;
+        f.round = round;
         f.w = w;
         f.h = h;
         f.ink.Size({ w, h });
@@ -159,7 +161,7 @@ namespace st::hover
         f.cells.clear();
         f.inkClip.Right(w);
         f.inkClip.Bottom(h);
-        float2 r{ 5, 5 };
+        float2 r{ round, round };
         f.inkClip.TopLeftRadius(r);
         f.inkClip.TopRightRadius(r);
         f.inkClip.BottomLeftRadius(r);
@@ -204,7 +206,7 @@ namespace st::hover
     }
 
     // live tiles bring their own pictures, only move those
-    static bool CanInk(TileControl& t) { return t.Logo().Visibility() == Visibility::Visible && t.tile->background.empty(); }
+    static bool CanInk(TileControl& t) { return t.Logo().Visibility() == Visibility::Visible && !t.Painted(); }
 
     static Color Icon(TileControl& t) { return IconColor(t.tile->aumid.empty() ? t.tile->path : L"shell:AppsFolder\\" + t.tile->aumid); }
 
@@ -426,6 +428,10 @@ namespace st::hover
         f.last = f.dropAt = p;
         switch (k)
         {
+        case Kind::None:
+            // the plain frame w10 had before the glowing one
+            if (g_options.Win10()) t.Edge().BorderBrush(muxm::SolidColorBrush(f.dark ? Color{ 102, 255, 255, 255 } : Color{ 90, 0, 0, 0 }));
+            break;
         case Kind::Dust:
             Sheen(f, p, true);
             if (move) Dust(f, p, Tint(t));
@@ -509,6 +515,7 @@ namespace st::hover
         auto& f = *t.fx;
         Kind k = Current();
         muxc::Canvas::SetZIndex(t, 0);
+        if (k == Kind::None) t.Edge().BorderBrush(nullptr);
         if (k == Kind::Ink) Ink(t, f, {}, false);
         else if (k == Kind::Lift || k == Kind::Dust) Sheen(f, {}, false);
         else if (k == Kind::Mosaic) Flip(t, f, { std::clamp(at.X, 0.0f, f.w), std::clamp(at.Y, 0.0f, f.h) }, false);
@@ -603,7 +610,7 @@ namespace st::hover
         bool near_ = p.X > -RevealRadius && p.Y > -RevealRadius && p.X < t.ActualWidth() + RevealRadius && p.Y < t.ActualHeight() + RevealRadius;
         if (!near_) { Dark(t); return; }
         bool over = p.X >= 0 && p.Y >= 0 && p.X < t.ActualWidth() && p.Y < t.ActualHeight();
-        BYTE shade = t.ActualTheme() == ElementTheme::Light ? 0 : 255;
+        BYTE shade = t.Face().ActualTheme() == ElementTheme::Light ? 0 : 255;
         auto edge = t.Edge().BorderBrush();
         auto lit = over ? Spot(edge, p, RevealRadius, shade, { { 0, 168 }, { 0.25f, 168 }, { 0.45f, 162 }, { 0.62f, 153 }, { 0.8f, 146 }, { 1, 139 } })
             : Spot(edge, p, RevealRadius, shade, { { 0, 64 }, { 0.25f, 63 }, { 0.45f, 46 }, { 0.62f, 31 }, { 0.77f, 20 }, { 0.9f, 9 }, { 1, 0 } });

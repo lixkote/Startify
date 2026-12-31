@@ -4,7 +4,7 @@ namespace st
 {
     enum class TileSize { Small, Medium, Wide, Large };
 
-    constexpr double Cell = 52;     // small tile + gap
+    inline double Cell = 52;        // small tile + gap, themes change it
     constexpr double Gap = 4;
 
     inline int Columns(TileSize s) { return s == TileSize::Small ? 1 : s == TileSize::Medium ? 2 : 4; }
