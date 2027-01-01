@@ -1,3 +1,2 @@
-- New switch at the top of settings that gives you the Windows Start menu back, experimental features keep working without ours
-- The action center follows when you switch between light and dark
-- Rounded tooltip on the volume slider, and it goes away when you let go
+- Volume, clock and network flyouts slide in and out like in Windows 11 instead of the old Windows 10 animation
+- Startify options are greyed out when the Start menu replacement is off

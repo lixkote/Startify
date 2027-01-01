@@ -99,6 +99,84 @@ static int WINAPI DrawTextHook(HDC dc, LPCWSTR text, int count, LPRECT r, UINT f
     return result;
 }
 
+// ---- tray flyouts sliding away. explorer cloaks the window right when it closes, so it waits here until its out of the screen.
+// StartifyFlyouts.dll answers when theres something to wait for
+
+typedef struct { DWORD what; void *data; SIZE_T size; } Composition;
+static BOOL (WINAPI *g_composition)(HWND, Composition *);
+static struct { HWND window; UINT_PTR timer; DWORD value; } g_leaving[4];
+
+static VOID CALLBACK CloakLater(HWND unused, UINT msg, UINT_PTR id, DWORD now)
+{
+    int i;
+    (void)unused; (void)msg; (void)now;
+    KillTimer(NULL, id);
+    for (i = 0; i < 4; i++)
+        if (g_leaving[i].window && g_leaving[i].timer == id)
+        {
+            Composition c = { 17, &g_leaving[i].value, sizeof(DWORD) };
+            if (IsWindow(g_leaving[i].window)) g_composition(g_leaving[i].window, &c);
+            g_leaving[i].window = NULL;
+            InterlockedDecrement(&g_inside);
+        }
+}
+
+static BOOL IsShellHost(HWND h)
+{
+    WCHAR path[MAX_PATH], *name;
+    DWORD pid = 0, size = MAX_PATH;
+    HANDLE p;
+    BOOL ok;
+    if (!GetClassNameW(h, path, MAX_PATH) || lstrcmpW(path, L"Windows.UI.Core.CoreWindow")) return FALSE;
+    GetWindowThreadProcessId(h, &pid);
+    p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!p) return FALSE;
+    ok = QueryFullProcessImageNameW(p, 0, path, &size);
+    CloseHandle(p);
+    name = ok ? wcsrchr(path, L'\\') : NULL;
+    return name && !lstrcmpiW(name + 1, L"ShellExperienceHost.exe");
+}
+
+static BOOL WINAPI CompositionHook(HWND h, Composition *c)
+{
+    BOOL result;
+    int i;
+    InterlockedIncrement(&g_inside);
+    // 17 is the cloak
+    if (c && c->what == 17 && c->data && c->size >= sizeof(DWORD) && IsShellHost(h))
+    {
+        DWORD value = *(DWORD *)c->data;
+        DWORD_PTR answer = 0;
+        for (i = 0; i < 4; i++)
+            if (g_leaving[i].window == h)
+            {
+                // changed its mind, or says it twice
+                if (value) { InterlockedDecrement(&g_inside); return TRUE; }
+                KillTimer(NULL, g_leaving[i].timer);
+                g_leaving[i].window = NULL;
+                InterlockedDecrement(&g_inside);
+            }
+        if (value && SendMessageTimeoutW(h, SLIDE_ASK, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 60, &answer) && answer == SLIDE_YES)
+            for (i = 0; i < 4; i++)
+                if (!g_leaving[i].window && (g_leaving[i].timer = SetTimer(NULL, 0, SLIDE_MS, CloakLater)) != 0)
+                {
+                    // stays counted until the timer
+                    g_leaving[i].window = h;
+                    g_leaving[i].value = value;
+                    return TRUE;
+                }
+    }
+    result = g_composition(h, c);
+    InterlockedDecrement(&g_inside);
+    return result;
+}
+
+static void Slides(void)
+{
+    void *f = (void *)GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute");
+    if (f && MH_CreateHook(f, (void *)CompositionHook, (void **)&g_composition) == MH_OK) MH_EnableHook(f);
+}
+
 static BOOL CALLBACK RedrawBar(HWND h, LPARAM unused)
 {
     WCHAR name[40];
@@ -125,6 +203,7 @@ static DWORD WINAPI Janitor(void *unused)
     HANDLE wait[3] = { g_hostProcess, g_stop, g_bellAsked };
     int i;
     (void)unused;
+    Slides();
     Bell();
     while (WaitForMultipleObjects(g_bellAsked ? 3 : 2, wait, FALSE, INFINITE) == WAIT_OBJECT_0 + 2) Bell();
     MH_DisableHook(MH_ALL_HOOKS);

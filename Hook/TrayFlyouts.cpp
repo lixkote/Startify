@@ -11,6 +11,7 @@
 #include <winrt/base.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Foundation.Numerics.h>
 #include <winrt/Windows.System.h>
 #include <winrt/Windows.UI.h>
 #include <winrt/Windows.UI.Composition.h>
@@ -32,6 +33,7 @@
 #include <mutex>
 #include <string>
 #include <utility>
+#include "StartifyHook.h"
 
 using namespace winrt;
 using namespace winrt::Windows::UI::Xaml;
@@ -91,7 +93,7 @@ struct View
     bool keys = false;
     bool hidden = false;    // until its done
 };
-enum : UINT_PTR { Ready = 0x5701, Late = 0x5702, Again = 0x5703 };
+enum : UINT_PTR { Ready = 0x5701, Late = 0x5702, Again = 0x5703, Gone = 0x5704, Show = 0x5705 };
 static thread_local View t_view;
 
 static int KindOf(PCWSTR type)
@@ -849,7 +851,17 @@ static void Cloak(HWND h, BOOL on)
     t_view.hidden = on;
 }
 
+static std::wstring Cloaked(HWND h)
+{
+    DWORD c = 0;
+    DwmGetWindowAttribute(h, DWMWA_CLOAKED, &c, sizeof(c));
+    return L", cloaked " + std::to_wstring(c);
+}
+
 static void DressAll();
+static void Move(bool in);
+static void Park();
+static bool CanLeave(), Leaving();
 
 static LRESULT CALLBACK Float(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_PTR, DWORD_PTR)
 {
@@ -869,13 +881,54 @@ static LRESULT CALLBACK Float(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_PTR, DW
         GetWindowRect(h, &r);
         if (t_view.hidden && (w == Late || r.right - r.left > 50))
         {
-            KillTimer(h, Late);
-            try { DressAll(); }
-            catch (...) {}
-            Cloak(h, FALSE);
-            Log(w == Late ? L"shown, too slow" : L"shown");
+            try { DressAll(); Park(); }
+            catch (...) { Log(L"slide: " + std::wstring(to_message())); }
+            SetTimer(h, Show, 16, nullptr);
+            Log(L"parked" + Cloaked(h));
         }
         return 0;
+    }
+    if (msg == WM_TIMER && w == Show)
+    {
+        KillTimer(h, w);
+        if (!t_view.hidden) return 0;
+        KillTimer(h, Ready);
+        KillTimer(h, Late);
+        Cloak(h, FALSE);
+        try { Move(true); }
+        catch (...) { Log(L"slide: " + std::wstring(to_message())); }
+        Log(L"shown");
+        return 0;
+    }
+    // explorer wants to hide it
+    if (msg == SLIDE_ASK)
+    {
+        bool can = CanLeave();
+        Log(can ? L"slide, out" : L"slide, not now");
+        if (!can) return 0;
+        PostMessageW(h, SLIDE_GO, 0, 0);
+        return SLIDE_YES;
+    }
+    if (msg == SLIDE_GO)
+    {
+        try { Move(false); }
+        catch (...) { Log(L"slide: " + std::wstring(to_message())); }
+        return 0;
+    }
+    static thread_local bool closing;
+    if (msg == WM_CLOSE && Leaving() && !closing)
+    {
+        SetTimer(h, Gone, SLIDE_MS + 60, nullptr);
+        return 0;
+    }
+    if (msg == WM_TIMER && w == Gone)
+    {
+        KillTimer(h, w);
+        // it sends itself another one. and xaml puts everything back when it goes, nobody has to see that
+        closing = true;
+        Log(L"closed" + Cloaked(h));
+        SetWindowPos(h, nullptr, -32000, -32000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        return DefSubclassProc(h, WM_CLOSE, 0, 0);
     }
     LRESULT res = DefSubclassProc(h, msg, w, l);
     // some start at 1x1, wait for the real size
@@ -916,6 +969,7 @@ static void Grab()
 }
 
 // its being made right now on this very thread, nobody has seen it yet
+static void Flyout(FrameworkElement const& page);
 static void Hide(FrameworkElement const& page, int kind)
 {
     t_view.kind = kind;
@@ -926,6 +980,8 @@ static void Hide(FrameworkElement const& page, int kind)
     // whatever happens it cant stay like that
     SetTimer(t_view.hwnd, Late, 1000, nullptr);
     Log(L"hidden " + std::to_wstring(kind));
+    try { Flyout(page); }
+    catch (...) { Log(L"slide: " + std::wstring(to_message())); }
 }
 
 static void Setup(FrameworkElement const& page, int kind)
@@ -971,7 +1027,8 @@ static void Setup(FrameworkElement const& page, int kind)
     else Log(L"flyout without a window");
 }
 
-// ---- the action center sliding in and out. the new page does that by itself, the old one left it to a shell thats gone.
+// ---- sliding in and out. the new action center does that by itself, the old one left it to a shell thats gone
+// and the w10 flyouts leave it to dwm, which still has the old animation.
 // windows says when it should go, waits up to 2 seconds and wants to hear when its done
 
 struct Slide
@@ -982,6 +1039,34 @@ struct Slide
     int turn = 0;
 };
 static thread_local Slide t_slide;
+
+static bool CanLeave() { return t_view.kind && t_view.kind != 4 && !t_view.hidden && !t_slide.out && t_slide.what.get(); }
+static bool Leaving() { return t_view.kind && t_view.kind != 4 && t_slide.out && !t_view.hidden; }
+
+// the flyouts come out of the taskbar, wherever it is
+static Windows::Foundation::Numerics::float3 Outside(FrameworkElement const& e)
+{
+    if (t_view.kind == 4) return { (float)(std::max)(e.ActualWidth(), 396.0), 0, 0 };
+    float w = (float)e.ActualWidth(), h = (float)e.ActualHeight();
+    MONITORINFO m{ sizeof(m) };
+    if (GetMonitorInfoW(MonitorFromWindow(t_view.hwnd, MONITOR_DEFAULTTONEAREST), &m))
+    {
+        if (m.rcWork.top > m.rcMonitor.top) return { 0, -h, 0 };
+        if (m.rcWork.left > m.rcMonitor.left) return { -w, 0, 0 };
+        if (m.rcWork.right < m.rcMonitor.right) return { w, 0, 0 };
+    }
+    return { 0, h, 0 };
+}
+
+// out of the screen, without an animation
+static void Park()
+{
+    auto e = t_slide.what.get();
+    if (!e || !t_slide.out) return;
+    e.UpdateLayout();
+    Windows::UI::Xaml::Hosting::ElementCompositionPreview::SetIsTranslationEnabled(e, true);
+    Windows::UI::Xaml::Hosting::ElementCompositionPreview::GetElementVisual(e).Properties().InsertVector3(L"Translation", Outside(e));
+}
 
 static void Move(bool in)
 {
@@ -1004,19 +1089,19 @@ static void Move(bool in)
     wuh::ElementCompositionPreview::SetIsTranslationEnabled(e, true);
     auto v = wuh::ElementCompositionPreview::GetElementVisual(e);
     auto c = v.Compositor();
-    float far_ = (float)(std::max)(e.ActualWidth(), 396.0);
+    auto away = Outside(e);
     if (!settings.AnimationsEnabled())
     {
-        v.Properties().InsertVector3(L"Translation", { in ? 0 : far_, 0, 0 });
+        v.Properties().InsertVector3(L"Translation", in ? Windows::Foundation::Numerics::float3{} : away);
         done();
         return;
     }
-    auto a = c.CreateScalarKeyFrameAnimation();
-    if (in) a.InsertKeyFrame(0, far_);
-    a.InsertKeyFrame(1, in ? 0 : far_, in ? c.CreateCubicBezierEasingFunction({ 0, 0 }, { 0, 1 }) : c.CreateCubicBezierEasingFunction({ 0.7f, 0 }, { 1, 0.5f }));
+    auto a = c.CreateVector3KeyFrameAnimation();
+    if (in) a.InsertKeyFrame(0, away);
+    a.InsertKeyFrame(1, in ? Windows::Foundation::Numerics::float3{} : away, in ? c.CreateCubicBezierEasingFunction({ 0, 0 }, { 0, 1 }) : c.CreateCubicBezierEasingFunction({ 0.7f, 0 }, { 1, 0.5f }));
     a.Duration(std::chrono::milliseconds(in ? 250 : 170));
     auto batch = c.CreateScopedBatch(Windows::UI::Composition::CompositionBatchTypes::Animation);
-    v.Properties().StartAnimation(L"Translation.X", a);
+    v.Properties().StartAnimation(L"Translation", a);
     batch.End();
     batch.Completed([done](auto&&, auto&&) { done(); });
 }
@@ -1050,6 +1135,20 @@ struct GoAway : ::IUnknown
         return S_OK;
     }
 };
+
+// windows hides the flyouts at once and only then asks them to close. our dll in explorer holds the hiding back for a moment
+// when we say so, and we hold the closing
+static void Flyout(FrameworkElement const& page)
+{
+    t_slide = {};
+    t_slide.what = make_weak(page);
+    t_slide.out = true;
+    // way out from the very first frame. windows doesnt care that we want the window cloaked and shows it half done
+    Windows::UI::Xaml::Hosting::ElementCompositionPreview::SetIsTranslationEnabled(page, true);
+    Windows::UI::Xaml::Hosting::ElementCompositionPreview::GetElementVisual(page).Properties().InsertVector3(L"Translation", { 0, 5000, 0 });
+    BOOL off = TRUE;
+    DwmSetWindowAttribute(t_view.hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, &off, sizeof(off));
+}
 
 static bool Inside(void* p, HMODULE m)
 {

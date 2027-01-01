@@ -195,9 +195,27 @@ namespace winrt::Startify::implementation
             });
     }
 
+    // text has no disabled look of its own
+    static void Grey(Windows::Foundation::IInspectable const& e, bool on)
+    {
+        if (auto x = e.try_as<Controls::Expander>())
+        {
+            if (!on) x.IsExpanded(false);
+            x.IsEnabled(on);
+            Grey(x.Header(), on);
+        }
+        else if (auto k = e.try_as<Controls::Control>()) k.IsEnabled(on);
+        else if (auto t = e.try_as<Controls::TextBlock>()) t.Opacity(on ? 1 : 0.4);
+        else if (auto p = e.try_as<Controls::Panel>()) for (auto const& i : p.Children()) Grey(i, on);
+    }
+
     void SettingsPage::Fill()
     {
         auto& c = Config::Get();
+        // without the menu only the switch for it and autostart still do something, the experiments need that one
+        bool menu = c.Flag(L"ReplaceStart");
+        for (auto const& card : Cards().Children())
+            if (card != ReplaceCard() && card != StartupCard() && card != SystemHeader()) Grey(card, menu);
         for (auto const& page : { Cards(), Lab() }) for (auto const& card : page.Children())
             if (auto g = card.try_as<Controls::Grid>())
                 for (auto const& e : g.Children())
@@ -205,7 +223,7 @@ namespace winrt::Startify::implementation
         for (auto [box, now] : { std::pair{ ThemeBox(), c.Text(L"Theme") }, std::pair{ TileColorBox(), c.Text(L"TileColor") }, std::pair{ HoverBox(), c.Text(L"HoverEffect") }, std::pair{ ColorsBox(), c.Text(L"RainbowColors") }, std::pair{ AppListBox(), c.AppList() } })
             for (auto const& i : box.Items())
                 if (st::Same(unbox_value<hstring>(i.as<FrameworkElement>().Tag()), now)) box.SelectedItem(i);
-        bool color = c.Flag(L"ColorTiles"), automatic = color && c.Flag(L"AutoColorTiles");
+        bool color = menu && c.Flag(L"ColorTiles"), automatic = color && c.Flag(L"AutoColorTiles");
         AutoColorSwitch().IsEnabled(color);
         DockedSwitch().IsEnabled(c.Flag(L"OldActionCenter"));
         TileColorBox().IsEnabled(automatic);

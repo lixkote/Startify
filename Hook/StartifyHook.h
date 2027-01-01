@@ -26,6 +26,12 @@ typedef struct
 #define HOOK_TIMEOUT   -7
 #define HOOK_ARCH      -8   // explorer is arm64, we are x64
 
+// between explorer and a tray flyout thats about to disappear
+#define SLIDE_ASK 0xB571
+#define SLIDE_GO  0xB572
+#define SLIDE_YES 0x57A7
+#define SLIDE_MS  190
+
 // posts "Startify.Toggle" to host whenever windows wants to show start
 __declspec(dllexport) int WINAPI StartifyInstall(HWND host);
 __declspec(dllexport) void WINAPI StartifyRemove(void);
