@@ -603,6 +603,7 @@ namespace st
             auto info = (decltype(&StartifyInfo))GetProcAddress(dll, "StartifyInfo");
             auto button = (decltype(&StartifyUseButton))GetProcAddress(dll, "StartifyUseButton");
             if (button) button(Config::Get().Flag(L"AnimateStartButton") && std::filesystem::exists(ExeFolder() / L"StartifyButton.dll"));
+            if (auto bell = (decltype(&StartifyOldBell))GetProcAddress(dll, "StartifyOldBell")) bell(Config::Get().Flag(L"OldBell"));
             if (!install || !info) { Log(L"odd StartifyHook.dll"); return; }
             int r = 0;
             // fresh explorer needs a moment
@@ -839,6 +840,8 @@ namespace st
         menu->ApplySettings();
         Place();
         Flyouts::Get().Apply();
+        if (HMODULE dll = GetModuleHandleW(L"StartifyHook.dll"))
+            if (auto bell = (decltype(&StartifyOldBell))GetProcAddress(dll, "StartifyOldBell")) bell(Config::Get().Flag(L"OldBell"));
     }
 
     std::vector<AppPtr> Host::Apps() { return menu ? menu->Apps() : std::vector<AppPtr>{}; }

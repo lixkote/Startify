@@ -214,7 +214,10 @@ namespace st
         std::error_code ec;
         fs::create_directories(CacheFolder(), ec);
         fs::path log = ExeFolder() / L"flyouts.log";
-        if (!std::ofstream(log, std::ios::trunc)) std::ofstream(log = CacheFolder() / L"flyouts.log", std::ios::trunc);
+        // new one for every start of startify, a crash in there should survive changing a setting
+        static std::ios::openmode how = std::ios::trunc;
+        if (!std::ofstream(log, how)) std::ofstream(log = CacheFolder() / L"flyouts.log", how);
+        how = std::ios::app;
         Allow(log, L"0x12019f");
         WNDCLASSW wc{};
         wc.lpfnWndProc = DefWindowProcW;

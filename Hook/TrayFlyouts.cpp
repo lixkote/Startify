@@ -4,6 +4,7 @@
 #include <commctrl.h>
 #include <dwmapi.h>
 #include <ocidl.h>
+#include <winstring.h>
 #include <xamlom.h>
 #include <corewindow.h>
 #undef GetCurrentTime
@@ -12,11 +13,13 @@
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.System.h>
 #include <winrt/Windows.UI.h>
+#include <winrt/Windows.UI.Composition.h>
 #include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.Text.h>
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
+#include <winrt/Windows.UI.Xaml.Hosting.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Interop.h>
 #include <winrt/Windows.UI.Xaml.Markup.h>
@@ -271,6 +274,112 @@ static void Middle(FrameworkElement const& row, FrameworkElement const& e)
     t.Y(t.Y() + off);
 }
 
+// windows draws the rows in two ways and picks one as it likes. either with 4x2 of space around the background inside of
+// the row, or without any. true when its there
+static bool Spaced(wuxc::ListViewItem const& item)
+{
+    if (!Media::VisualTreeHelper::GetChildrenCount(item)) return false;
+    auto p = Media::VisualTreeHelper::GetChild(item, 0);
+    for (int i = 0, n = Media::VisualTreeHelper::GetChildrenCount(p); i < n; i++)
+        if (auto b = Media::VisualTreeHelper::GetChild(p, i).try_as<wuxc::Border>()) return b.Margin().Left == 4;
+    return false;
+}
+
+static void Corner4(DependencyObject const& at, PCWSTR name)
+{
+    for (int i = 0, n = Media::VisualTreeHelper::GetChildrenCount(at); i < n; i++)
+    {
+        auto k = Media::VisualTreeHelper::GetChild(at, i);
+        auto f = k.try_as<FrameworkElement>();
+        if (!f) continue;
+        if (f.Name() != name) { Corner4(k, name); continue; }
+        if (auto b = k.try_as<wuxc::Border>()) b.CornerRadius({ 4, 4, 4, 4 });
+        else if (auto c = k.try_as<wuxc::ContentPresenter>()) c.CornerRadius({ 4, 4, 4, 4 });
+    }
+}
+
+// rows and links in the network flyout went from edge to edge. 6 on both sides, whats inside stays where it was
+static void Network(FrameworkElement const& e)
+{
+    if (auto i = e.try_as<wuxc::ListViewItem>())
+    {
+        bool in = Spaced(i);
+        i.Margin(in ? Thickness{ 2, 0, 2, 0 } : Thickness{ 6, 2, 6, 2 });
+        i.Padding(in ? Thickness{ 14, 8, 14, 4 } : Thickness{ 10, 8, 10, 4 });
+        i.CornerRadius({ 4, 4, 4, 4 });
+        if (Media::VisualTreeHelper::GetChildrenCount(i))
+            if (auto p = Media::VisualTreeHelper::GetChild(i, 0).try_as<wuxc::Primitives::ListViewItemPresenter>())
+                if (p.SelectionIndicatorVisualEnabled()) p.SelectionIndicatorVisualEnabled(false);
+        return;
+    }
+    auto name = e.Name();
+    if (auto l = e.try_as<wuxc::HyperlinkButton>(); l && name == L"SettingsLink")
+    {
+        l.Margin({ 6, 5, 6, 12 });
+        l.Padding({ 10, 6, 10, 7 });
+        Corner4(l, L"ContentPresenter");
+        return;
+    }
+    // the connected one at the top has no name, its the only button that is an item of a list
+    if (auto b = e.try_as<wuxc::Button>(); b && name.empty())
+    {
+        DependencyObject up = b;
+        for (int i = 0; i < 3 && up; i++) up = Media::VisualTreeHelper::GetParent(up);
+        if (!up || !up.try_as<wuxc::ItemsPresenter>()) return;
+        b.Margin({ 6, 0, 6, 0 });
+        Corner4(b, L"Border");
+    }
+    else if (name == L"ContentPresenter")
+    {
+        auto border = Media::VisualTreeHelper::GetParent(e).try_as<wuxc::Border>();
+        DependencyObject up = border;
+        for (int i = 0; i < 2 && up; i++) up = Media::VisualTreeHelper::GetParent(up);
+        auto b = up ? up.try_as<wuxc::Button>() : nullptr;
+        if (border && border.Name() == L"Border" && b && b.Margin().Left == 6) e.Margin({ -6, 4, 0, -4 });
+    }
+}
+
+// the pill at the selected device. xaml has one but forgets it every now and then, this ones ours
+static void Pill(wuxc::ListViewItem const& item)
+{
+    namespace wuh = Windows::UI::Xaml::Hosting;
+    if (!Media::VisualTreeHelper::GetChildrenCount(item)) return;
+    auto p = Media::VisualTreeHelper::GetChild(item, 0).try_as<wuxc::Primitives::ListViewItemPresenter>();
+    if (!p) return;
+    auto color = p.SelectionIndicatorBrush().try_as<Media::SolidColorBrush>();
+    if (!color) return;
+    if (p.SelectionIndicatorVisualEnabled()) p.SelectionIndicatorVisualEnabled(false);
+
+    auto pill = wuh::ElementCompositionPreview::GetElementChildVisual(item).try_as<Windows::UI::Composition::ShapeVisual>();
+    if (!pill)
+    {
+        auto c = wuh::ElementCompositionPreview::GetElementVisual(item).Compositor();
+        auto round = c.CreateRoundedRectangleGeometry();
+        round.Size({ 3, 16 });
+        round.CornerRadius({ 1.5f, 1.5f });
+        auto shape = c.CreateSpriteShape(round);
+        shape.FillBrush(c.CreateColorBrush(color.Color()));
+        pill = c.CreateShapeVisual();
+        pill.Size({ 3, 16 });
+        pill.Shapes().Append(shape);
+        pill.CenterPoint({ 1.5f, 8, 0 });
+        pill.IsVisible(item.IsSelected());
+        wuh::ElementCompositionPreview::SetElementChildVisual(item, pill);
+        item.RegisterPropertyChangedCallback(wuxc::Primitives::SelectorItem::IsSelectedProperty(), [pill](DependencyObject const& who, auto&&)
+        {
+            bool on = who.as<wuxc::ListViewItem>().IsSelected();
+            pill.IsVisible(on);
+            if (!on) return;
+            auto grow = pill.Compositor().CreateScalarKeyFrameAnimation();
+            grow.InsertKeyFrame(0, 0);
+            grow.InsertKeyFrame(1, 1, pill.Compositor().CreateCubicBezierEasingFunction({ 0, 0 }, { 0, 1 }));
+            grow.Duration(std::chrono::milliseconds(167));
+            pill.StartAnimation(L"Scale.Y", grow);
+        });
+    }
+    pill.Offset({ Spaced(item) ? 4.f : 0.f, (float)(item.Height() - 16) / 2, 0 });
+}
+
 static int DayOf(Windows::Foundation::DateTime const& t)
 {
     FILETIME f = winrt::clock::to_FILETIME(t);
@@ -504,6 +613,9 @@ static bool Center(FrameworkElement const& e)
     // in line with the tiles
     else if (name == L"ExpandCollapseClearAllRegion" && docked) e.Margin({ 8, 0, 8, 0 });
     else if (name == L"ControlCenterView" && get_class_name(e) == L"ActionCenter.ControlCenterViewHost") e.Margin(docked ? Thickness{ 1, 0, -1, 13 } : Thickness{ 1, 0, -1, 5 });
+    // a lighter square behind the tiles
+    else if (name == L"L1Grid") e.as<wuxc::Panel>().Background(nullptr);
+    else if (name == L"ScrollWrapperBorder") e.as<wuxc::Border>().Background(nullptr);
     // had its own space at the bottom, but only when expanded
     else if (name == L"GroupsGridView") e.Margin({});
     else if (name == L"NotificationCenterView")
@@ -572,15 +684,19 @@ static bool Dress(FrameworkElement const& e)
     if (name == L"DefaultClock") e.Margin({ 24, 10, 24, 8 });
     if (name == L"Date" && t_view.kind == 2) Quiet(e.as<wuxc::Control>());
     if (t_view.kind == 2 && (name == L"Time" || name == L"TimeMeridian")) e.as<wuxc::TextBlock>().FontWeight(Windows::UI::Text::FontWeights::SemiBold());
+    if (t_view.kind == 3) Network(e);
     if (t_view.kind == 1)
     {
         // 44 for each is counted in, so the gap comes out of that
         if (auto i = e.try_as<wuxc::ListViewItem>())
         {
             i.MinHeight(0);
-            i.Height(40);
-            i.Margin({ 0, 2, 0, 2 });
+            bool in = Spaced(i);
+            i.Height(in ? 44 : 40);
+            i.Padding({ in ? 16. : 12., 0, 12, 0 });
+            i.Margin(in ? Thickness{ -4, 0, -4, 0 } : Thickness{ 0, 2, 0, 2 });
             i.CornerRadius({ 4, 4, 4, 4 });
+            Pill(i);
         }
         if (name == L"MuteToggle" || name == L"MuteToggleGridMargin")
         {
@@ -598,6 +714,16 @@ static bool Dress(FrameworkElement const& e)
             DependencyObject row = e;
             while (row && !row.try_as<wuxc::CheckBox>()) row = Media::VisualTreeHelper::GetParent(row);
             if (row) Middle(row.as<FrameworkElement>(), e);
+            // the muted one has no size until you mute it
+            if (row && !e.Tag())
+            {
+                e.Tag(box_value(L"Startify"));
+                e.SizeChanged([r = make_weak(row.as<FrameworkElement>())](auto&& who, auto&&)
+                {
+                    try { if (auto in = r.get()) Middle(in, who.template as<FrameworkElement>()); }
+                    catch (...) {}
+                });
+            }
         }
         // there for the media controls, without them its just a line at the top
         if (name == L"ScrollBarSeparator")
@@ -747,6 +873,167 @@ static void Setup(FrameworkElement const& page, int kind)
     else Log(L"flyout without a window");
 }
 
+// ---- the action center sliding in and out. the new page does that by itself, the old one left it to a shell thats gone.
+// windows says when it should go, waits up to 2 seconds and wants to hear when its done
+
+struct Slide
+{
+    weak_ref<FrameworkElement> what;
+    void* shell = nullptr;
+    bool leaving = false, out = false, asked = false;
+    int turn = 0;
+};
+static thread_local Slide t_slide;
+
+static void Move(bool in)
+{
+    auto e = t_slide.what.get();
+    if (!e || t_slide.out == !in) return;
+    t_slide.out = !in;
+    t_slide.leaving = !in;
+    t_slide.asked = !in;
+    int mine = ++t_slide.turn;
+    auto done = [mine]
+    {
+        if (mine != t_slide.turn || !t_slide.leaving) return;
+        t_slide.leaving = false;
+        if (!t_slide.shell) return;
+        HRESULT hr = (*(HRESULT(STDMETHODCALLTYPE***)(void*))t_slide.shell)[0xf8 / 8](t_slide.shell);
+        if (FAILED(hr)) Log(L"slide, windows didnt like that");
+    };
+    Windows::UI::ViewManagement::UISettings settings;
+    namespace wuh = Windows::UI::Xaml::Hosting;
+    wuh::ElementCompositionPreview::SetIsTranslationEnabled(e, true);
+    auto v = wuh::ElementCompositionPreview::GetElementVisual(e);
+    auto c = v.Compositor();
+    float far_ = (float)(std::max)(e.ActualWidth(), 396.0);
+    if (!settings.AnimationsEnabled())
+    {
+        v.Properties().InsertVector3(L"Translation", { in ? 0 : far_, 0, 0 });
+        done();
+        return;
+    }
+    auto a = c.CreateScalarKeyFrameAnimation();
+    if (in) a.InsertKeyFrame(0, far_);
+    a.InsertKeyFrame(1, in ? 0 : far_, in ? c.CreateCubicBezierEasingFunction({ 0, 0 }, { 0, 1 }) : c.CreateCubicBezierEasingFunction({ 0.7f, 0 }, { 1, 0.5f }));
+    a.Duration(std::chrono::milliseconds(in ? 250 : 170));
+    auto batch = c.CreateScopedBatch(Windows::UI::Composition::CompositionBatchTypes::Animation);
+    v.Properties().StartAnimation(L"Translation.X", a);
+    batch.End();
+    batch.Completed([done](auto&&, auto&&) { done(); });
+}
+
+// windows calls this when the panel should go. it only has the one method that matters
+struct GoAway : ::IUnknown
+{
+    std::atomic<ULONG> refs = 1;
+    Windows::UI::Core::CoreDispatcher to{ nullptr };
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) noexcept override
+    {
+        // its own id is made out of names that arent public, so its whatever isnt a known other thing
+        *out = nullptr;
+        winrt::guid want = id;
+        if (want == guid_of<::IMarshal>() || want == guid_of<Windows::Foundation::IInspectable>() || want == guid_of<impl::IWeakReferenceSource>()) return E_NOINTERFACE;
+        *out = this;
+        AddRef();
+        return S_OK;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() noexcept override { return ++refs; }
+    ULONG STDMETHODCALLTYPE Release() noexcept override { auto n = --refs; if (!n) delete this; return n; }
+    virtual HRESULT STDMETHODCALLTYPE Invoke(void*, void*) noexcept
+    {
+        Log(L"slide, asked to go");
+        try
+        {
+            if (to.HasThreadAccess()) Move(false);
+            else to.RunAsync(Windows::UI::Core::CoreDispatcherPriority::High, [] { Move(false); });
+        }
+        catch (...) { Log(L"slide: " + std::wstring(to_message())); }
+        return S_OK;
+    }
+};
+
+static bool Inside(void* p, HMODULE m)
+{
+    HMODULE in{};
+    return p && GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)p, &in) && in == m;
+}
+
+static bool Readable(void* p)
+{
+    MEMORY_BASIC_INFORMATION i{};
+    return p && !((ULONG_PTR)p & 7) && VirtualQuery(p, &i, sizeof(i)) && i.State == MEM_COMMIT && !(i.Protect & (PAGE_NOACCESS | PAGE_GUARD));
+}
+
+// what is it, if its anything at all
+static bool NameOf(void* o, wchar_t* name, size_t size)
+{
+    void* i = nullptr;
+    HSTRING s = nullptr;
+    __try
+    {
+        static const GUID inspectable = { 0xaf86e2e0, 0xb12d, 0x4c6a, { 0x9c, 0x5a, 0xd7, 0xaa, 0x65, 0x10, 0x1e, 0x90 } };
+        if (FAILED(((::IUnknown*)o)->QueryInterface(inspectable, &i)) || !i) return false;
+        ((::IInspectable*)i)->GetRuntimeClassName(&s);
+        ((::IInspectable*)i)->Release();
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    if (!s) return false;
+    wcsncpy_s(name, size, WindowsGetStringRawBuffer(s, nullptr), _TRUNCATE);
+    WindowsDeleteString(s);
+    return true;
+}
+
+// the page keeps something called CorePage and that one knows the shell
+static void Slides(FrameworkElement const& page)
+{
+    if (t_slide.what.get()) return;
+    HMODULE dll = GetModuleHandleW(L"Windows.UI.ActionCenter.dll");
+    auto base = (void**)get_abi(page.as<Windows::Foundation::IUnknown>());
+    std::wstring names;
+    if (!dll || !Inside(*base, dll)) { Log(L"slide, odd page"); return; }
+    // what we get points somewhere into the page, not always at its start
+    for (int i = 0x20 / 8; i < 0x400 / 8 && Readable(base + i); i++)
+    {
+        auto o = (void**)base[i];
+        if (!Readable(o) || !Readable(o + 1) || !Inside(o[0], dll) || !Inside(o[1], dll)) continue;
+        wchar_t name[100];
+        if (!NameOf(o, name, 100)) continue;
+        names += L" " + std::to_wstring(i * 8) + L" " + name;
+        if (wcscmp(name, L"ActionCenter.CorePage")) continue;
+        void* adapter = o + 1;
+        t_slide.shell = (*(void*(STDMETHODCALLTYPE***)(void*))adapter)[0x58 / 8](adapter);
+        break;
+    }
+    if (!t_slide.shell) { Log(L"slide, no shell," + names); return; }
+    t_slide.what = make_weak(page);
+    // starts outside
+    Windows::UI::Xaml::Hosting::ElementCompositionPreview::SetIsTranslationEnabled(page, true);
+    Windows::UI::Xaml::Hosting::ElementCompositionPreview::GetElementVisual(page).Properties().InsertVector3(L"Translation", { 396, 0, 0 });
+    t_slide.out = true;
+    auto go = new GoAway;
+    go->to = page.Dispatcher();
+    INT64 token = 0;
+    HRESULT hr = (*(HRESULT(STDMETHODCALLTYPE***)(void*, void*, INT64*))t_slide.shell)[0x150 / 8](t_slide.shell, go, &token);
+    go->Release();
+    wchar_t text[60];
+    swprintf_s(text, L"slide 0x%08x", (unsigned)hr);
+    Log(text);
+    auto window = winrt::Windows::UI::Xaml::Window::Current();
+    window.VisibilityChanged([](auto&&, auto&& e)
+    {
+        Log(e.Visible() ? L"slide, in" : L"slide, gone");
+        try { Move(e.Visible()); }
+        catch (...) { Log(L"slide: " + std::wstring(to_message())); }
+    });
+    window.Activated([](auto&&, auto&& e)
+    {
+        if (e.WindowActivationState() == Windows::UI::Core::CoreWindowActivationState::Deactivated) return;
+        try { Move(true); }
+        catch (...) {}
+    });
+}
+
 // the panel stays around and gets faded again every time it opens
 static void Awake()
 {
@@ -762,6 +1049,8 @@ static void Awake()
             if (--left <= 0) timer.Stop();
             try { DressAll(); }
             catch (...) {}
+            // never leave it outside when nobody wanted that
+            if (left < 18 && t_slide.out && !t_slide.asked) try { Move(true); } catch (...) {}
         });
         auto window = winrt::Windows::UI::Xaml::Window::Current();
         window.VisibilityChanged([start](auto&&, auto&&) { start(); });
@@ -824,6 +1113,9 @@ static void Styles()
     Log(L"styles for the old action center");
 }
 
+struct TypeName { PCWSTR name; int id; };
+static void* (__cdecl* g_type)(TypeName const*);
+
 struct Tap : implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2, non_agile>
 {
     com_ptr<IXamlDiagnostics> diag;
@@ -866,6 +1158,13 @@ struct Tap : implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2, non_a
             std::wstring_view what = e.Type ? e.Type : L"";
             if (what.ends_with(L"Page") || what.starts_with(L"QuickActions.ControlCenter")) Log(L"page " + std::wstring(what));
             if (what.ends_with(L"Page") || what == L"Windows.UI.Xaml.Window") try { Watch(); } catch (...) {}
+            // the new one was already open before we got here. windows starts a fresh process by itself
+            static const ULONGLONG since = GetTickCount64();
+            if (what == L"ActionCenter.NotificationCenterPage" && On(2) && g_type && GetTickCount64() - since < 1500)
+            {
+                Log(L"too late for the old action center, once more");
+                TerminateProcess(GetCurrentProcess(), 0);
+            }
             if (what == L"ActionCenter.ActionCenterPage")
             {
                 Windows::Foundation::IInspectable o{ nullptr };
@@ -876,6 +1175,8 @@ struct Tap : implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2, non_a
                     o.as<FrameworkElement>().Loaded([](auto&&, auto&&) { Later(); });
                     Later();
                     Awake();
+                    try { Slides(t_view.page.get()); }
+                    catch (...) { Log(L"slide: " + std::wstring(to_message())); }
                 }
             }
             int kind = KindOf(e.Type);
@@ -942,10 +1243,12 @@ STDAPI DllCanUnloadNow() { return S_FALSE; }
 // the new one instead. so when it asks for that it gets the old one
 
 static void (NTAPI* g_family)(ULONGLONG*, DWORD*, DWORD*);
+// only for the action center. the network flyout has the same tiles on its own thread and falls over without their templates
+static thread_local bool t_center;
 static void NTAPI Family(ULONGLONG* version, DWORD* family, DWORD* form)
 {
     g_family(version, family, form);
-    if (family) *family = 10;
+    if (family && t_center) *family = 10;
 }
 
 static void** Import(BYTE* dll, PCSTR from, PCSTR what)
@@ -973,13 +1276,12 @@ static bool Replace(void** slot, void* with)
 }
 
 // it asks for the page by name right before making it, on the thread the page will live on. a good moment for the styles
-struct TypeName { PCWSTR name; int id; };
-static void* (__cdecl* g_type)(TypeName const*);
 static void* __cdecl PageType(TypeName const* t)
 {
     static const TypeName old{ L"ActionCenter.ActionCenterPage", 0 };
     if (t && t->name && !t_view.kind && On(2) && !wcscmp(t->name, L"ActionCenter.NotificationCenterPage"))
     {
+        t_center = true;
         try { Styles(); }
         catch (...) { Log(L"styles: " + std::wstring(to_message())); }
         // the old tiles have their own templates, the quick actions only use them when its not a pc
@@ -1015,6 +1317,49 @@ static DWORD WINAPI WaitForCenter(void*)
     }
 }
 
+// windows kills the process with this when something in there goes wrong, last chance to see where
+static void WINAPI Fell(EXCEPTION_RECORD* r, CONTEXT*, DWORD)
+{
+    std::wstring s = L"fell over";
+    wchar_t text[MAX_PATH + 40];
+    for (DWORD i = 0; r && i < r->NumberParameters && i < 4; i++)
+    {
+        swprintf_s(text, L" %llx", (unsigned long long)r->ExceptionInformation[i]);
+        s += text;
+    }
+    void* at[30];
+    for (int i = 0, n = CaptureStackBackTrace(1, 30, at, nullptr); i < n; i++)
+    {
+        HMODULE m{};
+        wchar_t path[MAX_PATH]{};
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)at[i], &m);
+        if (m) GetModuleFileNameW(m, path, MAX_PATH);
+        auto name = wcsrchr(path, L'\\');
+        swprintf_s(text, L" %s+%llx", name ? name + 1 : L"?", (unsigned long long)at[i] - (unsigned long long)m);
+        s += text;
+    }
+    Log(s);
+    TerminateProcess(GetCurrentProcess(), r ? r->ExceptionCode : 0xc0000409);
+}
+
+static void Aborted(int) { Fell(nullptr, nullptr, 0); }
+
+static void Catch()
+{
+    for (auto dll : { L"ucrtbase.dll", L"msvcrt.dll" })
+        if (auto set = (void(*(__cdecl*)(int, void(__cdecl*)(int)))(int))GetProcAddress(GetModuleHandleW(dll), "signal")) set(22 /* SIGABRT */, Aborted);
+    auto f = (BYTE*)GetProcAddress(GetModuleHandleW(L"kernelbase.dll"), "RaiseFailFastException");
+    DWORD old;
+    if (!f || !VirtualProtect(f, 12, PAGE_EXECUTE_READWRITE, &old)) { Log(L"cant watch for crashes"); return; }
+    // mov rax, Fell; jmp rax
+    BYTE jump[12] = { 0x48, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xe0 };
+    void* to = (void*)Fell;
+    memcpy(jump + 2, &to, 8);
+    memcpy(f, jump, 12);
+    VirtualProtect(f, 12, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), f, 12);
+}
+
 static DWORD WINAPI Worker(void*)
 {
     // where to log is in the title of startifys window
@@ -1025,6 +1370,7 @@ static DWORD WINAPI Worker(void*)
         g_log = path + 1;
     }
     Log(L"hello from ShellExperienceHost");
+    Catch();
     if (g_what & 2)
         if (HANDLE t = CreateThread(nullptr, 0, WaitForCenter, nullptr, 0, nullptr)) CloseHandle(t);
 

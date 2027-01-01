@@ -3,3 +3,4 @@
 - New experiments tab in settings, all of it is off by default
 - Experimental: Windows 11 21996 style action center, floating or docked to the taskbar
 - Experimental: Windows 11 look for the Windows 10 volume, clock and network flyouts (for StartAllBack users)
+- Option to get the Windows 10 speech bubble back instead of the bell (for StartAllBack users)

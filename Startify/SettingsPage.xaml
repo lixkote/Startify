@@ -63,6 +63,13 @@
                 </StackPanel>
                 <ToggleSwitch Tag="TrayFlyouts" />
             </Grid>
+            <Grid Style="{StaticResource Card}">
+                <StackPanel Margin="0,0,180,0" VerticalAlignment="Center">
+                    <TextBlock Text="Windows 10 notification icon" TextWrapping="Wrap" />
+                    <TextBlock Text="For StartAllBack users. A speech bubble on the taskbar instead of the bell" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+                <ToggleSwitch Tag="OldBell" />
+            </Grid>
         </StackPanel>
     </ScrollViewer>
 

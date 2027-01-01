@@ -11,6 +11,7 @@
 #include "minhook/include/MinHook.h"
 
 #define EVENT_NAME L"Local\\Startify.HookRemove"
+#define BELL_EVENT L"Local\\Startify.Bell"
 
 #ifdef _MSC_VER
 #pragma section(".shared", read, write, shared)
@@ -23,6 +24,7 @@ SHARED HWND s_host = NULL;
 SHARED DWORD s_hostPid = 0;
 SHARED HookInfo s_info = { 0 };
 SHARED LONG s_button = 0;
+SHARED LONG s_bell = 0;
 
 static const GUID CLSID_ImmersiveShell_ = { 0xc2f03a33, 0x21f5, 0x47fa, { 0xb4, 0xbb, 0x15, 0x63, 0x62, 0xa2, 0xf2, 0x39 } };
 static const GUID SID_ImmersiveLauncher_ = { 0x6f86e01c, 0xc649, 0x4d61, { 0xbe, 0x23, 0xf1, 0x32, 0x2d, 0xde, 0xca, 0x9d } };
@@ -38,7 +40,7 @@ static UINT g_probeMsg, g_toggleMsg;
 
 static ShowStartView_t g_original;
 static void *g_target;
-static HANDLE g_stop, g_hostProcess;
+static HANDLE g_stop, g_hostProcess, g_bellAsked;
 static DWORD g_hostPid;
 static volatile LONG g_inside, g_installed;
 
@@ -69,14 +71,62 @@ static HRESULT WINAPI ShowStartViewHook(void *self, int method, int flags)
     return hr;
 }
 
+// ---- the notification icon. startallback draws it with drawtext, one letter of segoe fluent icons.
+// the w10 speech bubbles are still in that font, so its enough to swap the letter
+
+static int (WINAPI *g_drawText)(HDC, LPCWSTR, int, LPRECT, UINT);
+
+static int WINAPI DrawTextHook(HDC dc, LPCWSTR text, int count, LPRECT r, UINT format)
+{
+    // nothing new, the same with do not disturb on, something new, and that with do not disturb. filled only when theres something
+    static const WCHAR bells[] = { 0xF2A3, 0xF285, 0xF2A5, 0xF2A8 }, bubbles[] = { 0xE91C, 0xEE79, 0xE7E7, 0xEE7A };
+    WCHAR bubble[2] = { 0 }, face[LF_FACESIZE];
+    WORD glyph;
+    int i, result;
+    InterlockedIncrement(&g_inside);
+    if (s_bell && text && (count == 1 || (count == -1 && text[0] && !text[1])))
+        for (i = 0; i < 4; i++)
+            if (text[0] == bells[i] && GetTextFaceW(dc, LF_FACESIZE, face) && !lstrcmpiW(face, L"Segoe Fluent Icons"))
+            {
+                bubble[0] = bubbles[i];
+                if (GetGlyphIndicesW(dc, bubble, 1, &glyph, GGI_MARK_NONEXISTING_GLYPHS) == 1 && glyph != 0xFFFF) { text = bubble; count = 1; }
+                break;
+            }
+    result = g_drawText(dc, text, count, r, format);
+    InterlockedDecrement(&g_inside);
+    return result;
+}
+
+static BOOL CALLBACK RedrawBar(HWND h, LPARAM unused)
+{
+    WCHAR name[40];
+    (void)unused;
+    if (GetClassNameW(h, name, 40) && (!lstrcmpW(name, L"Shell_TrayWnd") || !lstrcmpW(name, L"Shell_SecondaryTrayWnd")))
+        RedrawWindow(h, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+    return TRUE;
+}
+
+static void Bell(void)
+{
+    // only startallback has that bell
+    void *draw = (void *)GetProcAddress(GetModuleHandleW(L"user32.dll"), "DrawTextW");
+    if (!draw || (!g_drawText && (!s_bell || !GetModuleHandleW(L"StartAllBackX64.dll")))) return;
+    if (!g_drawText && MH_CreateHook(draw, (void *)DrawTextHook, (void **)&g_drawText) != MH_OK) { g_drawText = NULL; return; }
+    if (s_bell) MH_EnableHook(draw);
+    else MH_DisableHook(draw);
+    EnumWindows(RedrawBar, 0);
+}
+
 // takes everything back when startify exits, crashes or gets killed
 static DWORD WINAPI Janitor(void *unused)
 {
-    HANDLE wait[2] = { g_hostProcess, g_stop };
+    HANDLE wait[3] = { g_hostProcess, g_stop, g_bellAsked };
     int i;
     (void)unused;
-    WaitForMultipleObjects(2, wait, FALSE, INFINITE);
-    MH_DisableHook(g_target);
+    Bell();
+    while (WaitForMultipleObjects(g_bellAsked ? 3 : 2, wait, FALSE, INFINITE) == WAIT_OBJECT_0 + 2) Bell();
+    MH_DisableHook(MH_ALL_HOOKS);
+    if (g_drawText) EnumWindows(RedrawBar, 0);
     // someone may still be on the way out of our code
     for (i = 0; i < 100 && g_inside; i++) Sleep(100);
     Sleep(300);
@@ -85,6 +135,7 @@ static DWORD WINAPI Janitor(void *unused)
     MH_Uninitialize();
     CloseHandle(g_hostProcess);
     CloseHandle(g_stop);
+    if (g_bellAsked) CloseHandle(g_bellAsked);
     InterlockedExchange(&g_installed, 0);
     FreeLibraryAndExitThread(g_self, 0);
     return 0;
@@ -159,6 +210,7 @@ static int Patch(void **vtable)
     g_stop = CreateEventW(NULL, TRUE, FALSE, EVENT_NAME);
     if (!g_hostProcess || !g_stop) return HOOK_PATCH;
     ResetEvent(g_stop);
+    g_bellAsked = CreateEventW(NULL, FALSE, FALSE, BELL_EVENT);
 
     g_hostPid = s_hostPid;
     g_target = target;
@@ -347,6 +399,16 @@ void WINAPI StartifyRemove(void)
 }
 
 void WINAPI StartifyUseButton(BOOL use) { s_button = use; }
+
+void WINAPI StartifyOldBell(BOOL use)
+{
+    HANDLE e;
+    if (InterlockedExchange(&s_bell, use) == use) return;
+    e = OpenEventW(EVENT_MODIFY_STATE, FALSE, BELL_EVENT);
+    if (!e) return;
+    SetEvent(e);
+    CloseHandle(e);
+}
 
 void WINAPI StartifyInfo(HookInfo *out) { *out = s_info; }
 

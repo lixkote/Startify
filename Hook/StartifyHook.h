@@ -31,4 +31,6 @@ __declspec(dllexport) int WINAPI StartifyInstall(HWND host);
 __declspec(dllexport) void WINAPI StartifyRemove(void);
 // also load StartifyButton.dll into explorer, call before StartifyInstall
 __declspec(dllexport) void WINAPI StartifyUseButton(BOOL use);
+// speech bubble instead of the bell on startallbacks taskbar, works right away
+__declspec(dllexport) void WINAPI StartifyOldBell(BOOL use);
 __declspec(dllexport) void WINAPI StartifyInfo(HookInfo *out);
