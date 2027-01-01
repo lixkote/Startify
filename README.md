@@ -1,6 +1,6 @@
 <p align="left"><img src="logonew.png"></p>
 
-Windows 10 style Start menu for Windows 11, made with C++ and WinUI 3.
+Windows 10 style start menu (and shell replacement) for Windows 11, made with C++ and WinUI 3.
 
 ## Install
 
