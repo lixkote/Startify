@@ -76,6 +76,14 @@
     <ScrollViewer x:Name="MainView" Grid.Row="1">
         <StackPanel x:Name="Cards" Spacing="4" MaxWidth="860" Padding="36,0,36,36">
 
+            <Grid Style="{StaticResource Card}" Margin="0,20,0,0">
+                <StackPanel Margin="0,0,180,0" VerticalAlignment="Center">
+                    <TextBlock Text="Replace the Start menu" TextWrapping="Wrap" />
+                    <TextBlock Text="When it's off you get the Windows one back. These settings are also in Control Panel" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+                <ToggleSwitch Tag="ReplaceStart" />
+            </Grid>
+
             <TextBlock Text="Themes" Style="{StaticResource Section}" />
             <Grid Style="{StaticResource Card}">
                 <TextBlock Text="Theme" Style="{StaticResource Label}" />

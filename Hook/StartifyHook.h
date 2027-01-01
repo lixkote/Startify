@@ -33,4 +33,6 @@ __declspec(dllexport) void WINAPI StartifyRemove(void);
 __declspec(dllexport) void WINAPI StartifyUseButton(BOOL use);
 // speech bubble instead of the bell on startallbacks taskbar, works right away
 __declspec(dllexport) void WINAPI StartifyOldBell(BOOL use);
+// off gives the stock menu back, the rest keeps working. works right away
+__declspec(dllexport) void WINAPI StartifyTakeStart(BOOL take);
 __declspec(dllexport) void WINAPI StartifyInfo(HookInfo *out);

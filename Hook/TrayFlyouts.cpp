@@ -578,6 +578,92 @@ static void Font(FrameworkElement const& e)
     else if (auto i = e.try_as<wuxc::FontIcon>()) swap(i);
 }
 
+// the number over the slider. square, and it likes to stay there after you let go
+static void Tip(wuxc::Slider const& s)
+{
+    auto look = [](auto&& self, DependencyObject const& at) -> FrameworkElement
+    {
+        for (int i = 0, n = Media::VisualTreeHelper::GetChildrenCount(at); i < n; i++)
+        {
+            auto c = Media::VisualTreeHelper::GetChild(at, i);
+            if (auto e = c.try_as<FrameworkElement>(); e && e.Name() == L"HorizontalThumb") return e;
+            if (auto deep = self(self, c)) return deep;
+        }
+        return nullptr;
+    };
+    auto thumb = look(look, s);
+    auto tip = thumb ? wuxc::ToolTipService::GetToolTip(thumb).try_as<wuxc::ToolTip>() : nullptr;
+    if (!tip || tip.Tag()) return;
+    tip.Tag(box_value(L"Startify"));
+    bool winui = Use(tip, L"DefaultToolTipStyle");
+    tip.CornerRadius({ 4, 4, 4, 4 });
+    tip.Opened([winui, s = make_weak(s), thumb = make_weak(thumb), t = make_weak(tip)](auto&&, auto&&)
+    {
+        // the stock template doesnt look at the corners of the tooltip, its insides have their own
+        if (auto tip = t.get(); tip && !winui)
+        {
+            static thread_local bool told;
+            std::wstring seen;
+            auto round = [&seen](auto&& self, DependencyObject const& at) -> void
+            {
+                CornerRadius r{ 4, 4, 4, 4 };
+                seen += L" " + std::wstring(get_class_name(at));
+                if (auto p = at.try_as<wuxc::ContentPresenter>()) p.CornerRadius(r);
+                else if (auto b = at.try_as<wuxc::Border>()) b.CornerRadius(r);
+                else if (auto g = at.try_as<wuxc::Grid>()) g.CornerRadius(r);
+                for (int i = 0, n = Media::VisualTreeHelper::GetChildrenCount(at); i < n; i++) self(self, Media::VisualTreeHelper::GetChild(at, i));
+            };
+            try { round(round, tip); }
+            catch (...) { Log(L"tooltip: " + std::wstring(to_message())); }
+            if (!std::exchange(told, true)) Log(L"tooltip is" + seen);
+        }
+        static thread_local DispatcherTimer timer{ nullptr };
+        if (timer) timer.Stop();
+        timer = DispatcherTimer();
+        timer.Interval(std::chrono::milliseconds(100));
+        timer.Tick([s, thumb, t, idle = 0, last = -1.0](auto&& me, auto&&) mutable
+        {
+            auto stop = [&] { me.template as<DispatcherTimer>().Stop(); };
+            try
+            {
+                auto slider = s.get();
+                auto on = thumb.get();
+                auto tip = t.get();
+                if (!slider || !on || !tip || !tip.IsOpen()) { stop(); return; }
+                auto held = slider.PointerCaptures();
+                auto w = Windows::UI::Core::CoreWindow::GetForCurrentThread();
+                auto p = w.PointerPosition();
+                auto b = w.Bounds();
+                auto r = on.TransformToVisual(nullptr).TransformBounds({ 0, 0, (float)on.ActualWidth(), (float)on.ActualHeight() });
+                float x = p.X - b.X - r.X, y = p.Y - b.Y - r.Y;
+                bool busy = (held && held.Size()) || slider.Value() != last || (x >= 0 && y >= 0 && x <= r.Width && y <= r.Height);
+                last = slider.Value();
+                idle = busy ? 0 : idle + 1;
+                if (idle < 4) return;
+                tip.IsOpen(false);
+                stop();
+            }
+            catch (...) { stop(); }
+        });
+        timer.Start();
+    });
+}
+
+// the old page keeps the colors it was made with, even when windows goes light in the meantime
+static Media::Brush Shade(FrameworkElement const& e, Media::Brush const& b)
+{
+    auto a = b.try_as<Media::AcrylicBrush>();
+    bool light = e.ActualTheme() == ElementTheme::Light;
+    if (!a || (a.TintColor().G > 0x7f) == light) return b;
+    Media::AcrylicBrush n;
+    n.BackgroundSource(a.BackgroundSource());
+    n.TintColor(light ? Windows::UI::Color{ 255, 0xf3, 0xf3, 0xf3 } : Windows::UI::Color{ 255, 0x20, 0x20, 0x20 });
+    n.FallbackColor(light ? Windows::UI::Color{ 255, 0xee, 0xee, 0xee } : Windows::UI::Color{ 255, 0x20, 0x20, 0x20 });
+    n.TintOpacity(0);
+    n.TintLuminosityOpacity(light ? 0.9 : 0.96);
+    return n;
+}
+
 // the action center. everything is in there, only the backgrounds stay hidden without its old switches
 static bool Center(FrameworkElement const& e)
 {
@@ -589,14 +675,25 @@ static bool Center(FrameworkElement const& e)
         // hidden, and the one behind the notifications fades out and never comes back. one of our own goes behind all of it
         auto part = e.Parent().try_as<FrameworkElement>();
         auto g = part ? part.Parent().try_as<wuxc::Grid>() : nullptr;
-        if (!g || name != L"NotificationCenterBackgroundBorder" || g.Children().GetAt(0).as<FrameworkElement>().Name() == L"Startify") return true;
+        if (!g || name != L"NotificationCenterBackgroundBorder") return true;
+        auto ours = g.Children().GetAt(0).as<FrameworkElement>();
+        if (ours.Name() == L"Startify")
+        {
+            auto p = ours.as<wuxc::Grid>();
+            auto now = Shade(e, p.Background());
+            if (now == p.Background()) return true;
+            p.Background(now);
+            Log(L"other theme");
+            Brush(now);
+            return true;
+        }
         Media::Brush back = e.as<wuxc::Border>().Background();
         Brush(back);
         for (auto const& k : g.Children())
             if (auto p = k.try_as<wuxc::Grid>(); p && p.Name() == L"ActionCenterBackground" && p.Background()) back = p.Background();
         wuxc::Grid b;
         b.Name(L"Startify");
-        b.Background(back);
+        b.Background(Shade(e, back));
         if (!docked) b.CornerRadius({ 12, 12, 12, 12 });
         b.BorderThickness(docked ? Thickness{ 1, 0, 0, 0 } : Thickness{ 1, 1, 1, 1 });
         b.BorderBrush(Media::SolidColorBrush({ 0x28, 0x80, 0x80, 0x80 }));
@@ -661,6 +758,7 @@ static bool Dress(FrameworkElement const& e)
     {
         Use(s, L"DefaultSliderStyle");
         Quiet(s);
+        Tip(s);
         return true;
     }
     if (name == L"ListHeaderToggleButton")
@@ -1172,6 +1270,7 @@ struct Tap : implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2, non_a
                 {
                     t_view.kind = 4;
                     t_view.page = make_weak(o.as<FrameworkElement>());
+                    o.as<FrameworkElement>().ActualThemeChanged([](auto&&, auto&&) { Later(); });
                     o.as<FrameworkElement>().Loaded([](auto&&, auto&&) { Later(); });
                     Later();
                     Awake();

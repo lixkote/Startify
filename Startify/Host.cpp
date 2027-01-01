@@ -140,6 +140,8 @@ namespace st
 
     // ---- window
 
+    static bool Replacing();
+
     Host& Host::Get() { static Host* h = new Host; return *h; }
 
     static HWND HandleOf(mux::Window const& w)
@@ -226,7 +228,8 @@ namespace st
                     ShowWindow(hwnd, SW_HIDE);
                     Place();
                     Log(L"ready");
-                    if (show || early) Open(early ? early : PickMonitor(false));
+                    if (show && !Replacing()) OpenSettings();
+                    else if (show || early) Open(early ? early : PickMonitor(false));
                 });
             };
             if (menu->listReady) menu->listShown();
@@ -312,6 +315,31 @@ namespace st
         return MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST);
     }
 
+    static bool Replacing() { return Config::Get().Flag(L"ReplaceStart"); }
+
+    // the installer puts us in control panel. without it we do that ourselves, but only when there is no menu to get to the settings from
+    static void ControlPanel(bool on)
+    {
+        static const std::wstring id = L"{5C1B7A52-3E0D-4F0A-9C36-7D1E5B0A41F3}", space = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\ControlPanel\\NameSpace\\" + id, cls = L"Software\\Classes\\CLSID\\" + id;
+        HKEY there = nullptr;
+        bool installed = RegOpenKeyExW(HKEY_LOCAL_MACHINE, space.c_str(), 0, KEY_READ, &there) == ERROR_SUCCESS;
+        if (there) RegCloseKey(there);
+        if (!on || installed)
+        {
+            RegDeleteTreeW(HKEY_CURRENT_USER, space.c_str());
+            RegDeleteTreeW(HKEY_CURRENT_USER, cls.c_str());
+            return;
+        }
+        auto put = [](std::wstring const& key, const wchar_t* name, std::wstring const& v) { RegSetKeyValueW(HKEY_CURRENT_USER, key.c_str(), name, REG_SZ, v.c_str(), (DWORD)(v.size() + 1) * 2); };
+        std::wstring exe = ExeFolder() / L"Startify.exe";
+        put(cls, nullptr, L"Startify");
+        put(cls, L"System.ApplicationName", L"Lixkote.Startify");
+        put(cls, L"System.ControlPanel.Category", L"1");
+        put(cls + L"\\DefaultIcon", nullptr, exe + L",0");
+        put(cls + L"\\Shell\\Open\\Command", nullptr, L"\"" + exe + L"\" --settings");
+        put(space, nullptr, L"Startify");
+    }
+
     // StartifyButton.dll lives in explorer and keeps the taskbar button in sync with us
     static void ButtonState(bool open, HMONITOR where)
     {
@@ -323,6 +351,8 @@ namespace st
 
     void Host::Toggle()
     {
+        // the exe still has to do something
+        if (!Replacing()) { OpenSettings(); return; }
         if (state == State::Hidden || state == State::Closing) Open(PickMonitor(false));
         else Close(false);
     }
@@ -604,6 +634,8 @@ namespace st
             auto button = (decltype(&StartifyUseButton))GetProcAddress(dll, "StartifyUseButton");
             if (button) button(Config::Get().Flag(L"AnimateStartButton") && std::filesystem::exists(ExeFolder() / L"StartifyButton.dll"));
             if (auto bell = (decltype(&StartifyOldBell))GetProcAddress(dll, "StartifyOldBell")) bell(Config::Get().Flag(L"OldBell"));
+            if (auto take = (decltype(&StartifyTakeStart))GetProcAddress(dll, "StartifyTakeStart")) take(Replacing());
+            ControlPanel(!Replacing());
             if (!install || !info) { Log(L"odd StartifyHook.dll"); return; }
             int r = 0;
             // fresh explorer needs a moment
@@ -840,8 +872,14 @@ namespace st
         menu->ApplySettings();
         Place();
         Flyouts::Get().Apply();
+        bool replace = Replacing();
+        if (!replace) Close(true);
+        ControlPanel(!replace);
         if (HMODULE dll = GetModuleHandleW(L"StartifyHook.dll"))
+        {
             if (auto bell = (decltype(&StartifyOldBell))GetProcAddress(dll, "StartifyOldBell")) bell(Config::Get().Flag(L"OldBell"));
+            if (auto take = (decltype(&StartifyTakeStart))GetProcAddress(dll, "StartifyTakeStart")) take(replace);
+        }
     }
 
     std::vector<AppPtr> Host::Apps() { return menu ? menu->Apps() : std::vector<AppPtr>{}; }
@@ -850,7 +888,7 @@ namespace st
     {
         if (!menu || !menu->AddGif(file)) return false;
         // show it off
-        if (state == State::Hidden) Open(MonitorFromWindow(g_settings, MONITOR_DEFAULTTONEAREST));
+        if (state == State::Hidden && Replacing()) Open(MonitorFromWindow(g_settings, MONITOR_DEFAULTTONEAREST));
         return true;
     }
 

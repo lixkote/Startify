@@ -1,6 +1,3 @@
-- Themes: default, no shading, classic Startify, Windows 10, and an option for rounded corners
-- Colored tiles, picked by hand from the right click menu or automatic
-- New experiments tab in settings, all of it is off by default
-- Experimental: Windows 11 21996 style action center, floating or docked to the taskbar
-- Experimental: Windows 11 look for the Windows 10 volume, clock and network flyouts (for StartAllBack users)
-- Option to get the Windows 10 speech bubble back instead of the bell (for StartAllBack users)
+- New switch at the top of settings that gives you the Windows Start menu back, experimental features keep working without ours
+- The action center follows when you switch between light and dark
+- Rounded tooltip on the volume slider, and it goes away when you let go

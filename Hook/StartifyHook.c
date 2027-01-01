@@ -25,6 +25,7 @@ SHARED DWORD s_hostPid = 0;
 SHARED HookInfo s_info = { 0 };
 SHARED LONG s_button = 0;
 SHARED LONG s_bell = 0;
+SHARED LONG s_start = 1;
 
 static const GUID CLSID_ImmersiveShell_ = { 0xc2f03a33, 0x21f5, 0x47fa, { 0xb4, 0xbb, 0x15, 0x63, 0x62, 0xa2, 0xf2, 0x39 } };
 static const GUID SID_ImmersiveLauncher_ = { 0x6f86e01c, 0xc649, 0x4d61, { 0xbe, 0x23, 0xf1, 0x32, 0x2d, 0xde, 0xca, 0x9d } };
@@ -51,6 +52,7 @@ static BOOL AskStartify(int method, int flags)
 {
     HWND host = s_host;
     DWORD pid = 0;
+    if (!s_start) return FALSE;
     // startify gone or stuck -> stock menu, never leave the user without any start
     if (!host || !GetWindowThreadProcessId(host, &pid) || pid != s_hostPid || IsHungAppWindow(host)) return FALSE;
     // explorer has the right to the foreground here, pass it on
@@ -399,6 +401,8 @@ void WINAPI StartifyRemove(void)
 }
 
 void WINAPI StartifyUseButton(BOOL use) { s_button = use; }
+
+void WINAPI StartifyTakeStart(BOOL take) { InterlockedExchange(&s_start, take); }
 
 void WINAPI StartifyOldBell(BOOL use)
 {

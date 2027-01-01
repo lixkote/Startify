@@ -13,6 +13,7 @@ namespace st
 {
     static const std::pair<const wchar_t*, const wchar_t*> Defaults[] =
     {
+        { L"ReplaceStart", L"true" },
         { L"Theme", L"Default" },    // or Flat, Classic, Windows10
         { L"RoundCorners", L"true" },
         { L"ColorTiles", L"false" },
@@ -373,6 +374,8 @@ namespace st
             { L"Windows 10 notification icon", L"Ikona powiadomień z Windows 10" },
             { L"For StartAllBack users. A speech bubble on the taskbar instead of the bell", L"Dla użytkowników StartAllBack. Dymek na pasku zadań zamiast dzwonka" },
             { L"For StartAllBack users. Volume, clock and network for now", L"Dla użytkowników StartAllBack. Na razie głośność, zegar i sieć" },
+            { L"Replace the Start menu", L"Włącz podmianę menu Start" },
+            { L"When it's off you get the Windows one back. These settings are also in Control Panel", L"Po wyłączeniu wraca menu z Windowsa. Te ustawienia są też w Panelu sterowania" },
             { L"Theme", L"Motyw" },
             { L"Themes", L"Motywy" },
             { L"Default", L"Domyślny" },
