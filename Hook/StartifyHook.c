@@ -171,10 +171,26 @@ static BOOL WINAPI CompositionHook(HWND h, Composition *c)
     return result;
 }
 
+// the w10 animation comes separately. with animations off for that window dwm just makes it disappear, before ours even moves
+static BOOL (WINAPI *g_transition)(HWND, DWORD, void *, void *, void *, void *, void *);
+
+static BOOL WINAPI TransitionHook(HWND h, DWORD target, void *a, void *b, void *c, void *d, void *e)
+{
+    BOOL result = TRUE;
+    DWORD_PTR answer = 0;
+    InterlockedIncrement(&g_inside);
+    if (!IsShellHost(h) || !SendMessageTimeoutW(h, SLIDE_HAS, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 60, &answer) || answer != SLIDE_YES)
+        result = g_transition(h, target, a, b, c, d, e);
+    InterlockedDecrement(&g_inside);
+    return result;
+}
+
 static void Slides(void)
 {
-    void *f = (void *)GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute");
+    HMODULE user = GetModuleHandleW(L"user32.dll");
+    void *f = (void *)GetProcAddress(user, "SetWindowCompositionAttribute"), *t = (void *)GetProcAddress(user, "SetWindowCompositionTransition");
     if (f && MH_CreateHook(f, (void *)CompositionHook, (void **)&g_composition) == MH_OK) MH_EnableHook(f);
+    if (t && MH_CreateHook(t, (void *)TransitionHook, (void **)&g_transition) == MH_OK) MH_EnableHook(t);
 }
 
 static BOOL CALLBACK RedrawBar(HWND h, LPARAM unused)

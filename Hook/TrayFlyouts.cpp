@@ -900,6 +900,7 @@ static LRESULT CALLBACK Float(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_PTR, DW
         Log(L"shown");
         return 0;
     }
+    if (msg == SLIDE_HAS) return CanLeave() || Leaving() ? SLIDE_YES : 0;
     // explorer wants to hide it
     if (msg == SLIDE_ASK)
     {
@@ -1097,7 +1098,7 @@ static void Move(bool in)
         return;
     }
     auto a = c.CreateVector3KeyFrameAnimation();
-    if (in) a.InsertKeyFrame(0, away);
+    a.InsertKeyFrame(0, in ? away : Windows::Foundation::Numerics::float3{});
     a.InsertKeyFrame(1, in ? Windows::Foundation::Numerics::float3{} : away, in ? c.CreateCubicBezierEasingFunction({ 0, 0 }, { 0, 1 }) : c.CreateCubicBezierEasingFunction({ 0.7f, 0 }, { 1, 0.5f }));
     a.Duration(std::chrono::milliseconds(in ? 250 : 170));
     auto batch = c.CreateScopedBatch(Windows::UI::Composition::CompositionBatchTypes::Animation);

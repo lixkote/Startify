@@ -29,6 +29,7 @@ typedef struct
 // between explorer and a tray flyout thats about to disappear
 #define SLIDE_ASK 0xB571
 #define SLIDE_GO  0xB572
+#define SLIDE_HAS 0xB573
 #define SLIDE_YES 0x57A7
 #define SLIDE_MS  190
 
